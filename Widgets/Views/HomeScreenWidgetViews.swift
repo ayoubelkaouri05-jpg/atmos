@@ -88,24 +88,19 @@ private struct SmallPlate: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            StationTitle(entry: entry, name: snapshot.place.name)
+            StationTitle(entry: entry, name: snapshot.place.name, detail: line.apparent)
                 .padding(.trailing, 12)
             Spacer(minLength: 0)
-            TemperatureFigure(text: line.temperature, size: 98, limit: 100)
+            TemperatureFigure(text: line.temperature, size: 96, limit: 98)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 10)
                 .padding(.leading, 12)
                 .widgetAccentable()
             Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(line.condition).font(.reading(.footnote, weight: .semibold)).minimumScaleFactor(0.7)
-                Spacer(minLength: 2)
-                if let apparent = line.now.apparentTemperature {
-                    // Entre parenthèses : le ressenti, comme une note en marge.
-                    Text("(\(entry.formatter.temperature(apparent)))").font(.reading(.footnote)).foregroundStyle(palette.soft)
-                }
-            }
-            .lineLimit(1)
+            Text(line.condition)
+                .font(.reading(.footnote, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             .padding(.horizontal, 17)
             .padding(.bottom, 15)
         }
@@ -137,7 +132,7 @@ private struct MediumPlate: View {
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
-                    TemperatureFigure(text: line.temperature, size: 82, limit: 84).widgetAccentable()
+                    TemperatureFigure(text: line.temperature, size: 80, limit: 82).widgetAccentable()
                     Text(line.condition).font(.reading(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(width: 112, alignment: .leading)
@@ -178,12 +173,7 @@ private struct LargePlate: View {
                     if let apparent = line.apparent { note(apparent) }
                     note(line.rainLine)
                     if let speed = line.now.windSpeed {
-                        HStack(spacing: 7) {
-                            if let direction = line.now.windDirection {
-                                WindBarbView(speed: speed, direction: direction, size: 17).foregroundStyle(palette.soft)
-                            }
-                            note("Vent \(entry.formatter.wind(speed))")
-                        }
+                        note("Vent " + (line.now.windDirection.map { AtmosFormatter.compass($0) + " " } ?? "") + entry.formatter.wind(speed))
                     }
                 }
                 .lineLimit(1)

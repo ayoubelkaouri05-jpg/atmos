@@ -27,8 +27,7 @@ struct IsobarLayer: View {
             context.drawLayer { layer in
                 for isobar in chart.isobars {
                     let points = isobar.points.map(place)
-                    var path = Path()
-                    path.addLines(points)
+                    let path = Self.smooth(points, isClosed: isobar.isClosed)
                     // Une ligne sur cinq est renforcée, comme les courbes maîtresses d'une carte.
                     let isMajor = isobar.level % (chart.interval * 5) == 0
                     layer.stroke(path, with: .color(palette.ink.opacity(isMajor ? min(opacity * 1.5, 1) : opacity)),
@@ -60,9 +59,36 @@ struct IsobarLayer: View {
         .allowsHitTesting(false)
     }
 
+    /// Passe par le milieu de chaque segment : la ligne garde sa position sans montrer la maille du calcul.
+    private static func smooth(_ points: [CGPoint], isClosed: Bool) -> Path {
+        var path = Path()
+        // Un point sur trois suffit et efface les petits crans de l'interpolation.
+        var kept = points.enumerated().filter { $0.offset % 3 == 0 || $0.offset == points.count - 1 }.map(\.element)
+        guard kept.count > 2, let first = kept.first, let last = kept.last else {
+            path.addLines(points)
+            return path
+        }
+        func middle(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+        if isClosed {
+            kept.removeLast()
+            path.move(to: middle(kept[kept.count - 1], kept[0]))
+            for i in kept.indices {
+                path.addQuadCurve(to: middle(kept[i], kept[(i + 1) % kept.count]), control: kept[i])
+            }
+            path.closeSubpath()
+        } else {
+            path.move(to: first)
+            for i in 1..<(kept.count - 1) {
+                path.addQuadCurve(to: middle(kept[i], kept[i + 1]), control: kept[i])
+            }
+            path.addLine(to: last)
+        }
+        return path
+    }
+
     /// Cote posée là où la ligne croise la diagonale de la vue, si la place est libre.
     private func labelSpot(_ points: [CGPoint], in frame: CGRect, avoiding taken: [CGPoint]) -> CGPoint? {
-        let zone = CGRect(x: frame.width * 0.12, y: frame.height * 0.07, width: frame.width * 0.80, height: frame.height * 0.42)
+        let zone = CGRect(x: frame.width * 0.52, y: frame.height * 0.08, width: frame.width * 0.42, height: frame.height * 0.24)
         func distance(_ p: CGPoint) -> CGFloat { abs((p.x / frame.width) - (0.95 - 1.1 * p.y / frame.height)) }
         return points
             .filter { p in

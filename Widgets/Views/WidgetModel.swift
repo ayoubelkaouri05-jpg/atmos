@@ -89,7 +89,7 @@ struct WidgetSky: View {
         .overlay { LegibilityVeil(surface: .widget) }
         .overlay {
             if let chart = entry.isobars {
-                IsobarLayer(chart: chart, anchor: WidgetStation.mark, lineWidth: 0.7, opacity: 0.30, showsLabels: false)
+                IsobarLayer(chart: chart, anchor: WidgetStation.mark, lineWidth: 0.7, opacity: 0.23, showsLabels: false)
             }
         }
     }

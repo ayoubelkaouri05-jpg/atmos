@@ -16,6 +16,16 @@ enum AppTab: String, Hashable, CaseIterable {
     }
 }
 
+/// Position de départ des pages, modifiable seulement par les captures automatiques.
+enum LaunchOptions {
+    static var scrollAnchor: UnitPoint {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "atmosBottom") { return .bottom }
+        #endif
+        return .top
+    }
+}
+
 /// État de l'application. Les vues n'appellent jamais le réseau directement.
 @MainActor
 @Observable

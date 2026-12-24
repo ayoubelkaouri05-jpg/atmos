@@ -74,6 +74,7 @@ private struct BulletinPage: View {
                         }
                     }
                 }
+                .defaultScrollAnchor(LaunchOptions.scrollAnchor)
                 .coordinateSpace(name: "bulletin")
                 .scrollIndicators(.hidden)
                 .refreshable { await model.refresh(force: true) }

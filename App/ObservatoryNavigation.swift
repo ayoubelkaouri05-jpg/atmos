@@ -18,7 +18,8 @@ struct ObservatoryNavigation: View {
                             .foregroundStyle(selection == tab ? palette.ink : palette.soft)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .frame(minHeight: 46)
+                            .padding(.horizontal, 6)
                             .contentShape(Rectangle())
                             .background {
                                 GeometryReader { proxy in
@@ -29,9 +30,10 @@ struct ObservatoryNavigation: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selection == tab ? [.isSelected] : [])
+                    if tab != AppTab.allCases.last { Spacer(minLength: 0) }
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 18)
         }
         .coordinateSpace(name: "navigation")
         .onPreferenceChange(TabCenterKey.self) { centers = $0 }

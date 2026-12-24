@@ -16,7 +16,17 @@ struct FigureStyle: ViewModifier {
         let value = min(max(scaled, size * 0.9), limit)
         content
             .font(.system(size: value, weight: .regular, design: .serif))
-            .tracking(-value * 0.045)
+    }
+}
+
+/// Resserre les lettres sauf la dernière : une approche négative en fin de mot rogne le dernier caractère.
+enum TightText {
+    static func make(_ text: String, size: CGFloat, amount: CGFloat = 0.045) -> AttributedString {
+        var result = AttributedString(text)
+        guard text.count > 1 else { return result }
+        let end = result.index(beforeCharacter: result.endIndex)
+        result[result.startIndex..<end].kern = -size * amount
+        return result
     }
 }
 
@@ -30,9 +40,10 @@ struct TemperatureFigure: View {
     var body: some View {
         let value = min(size * max(unit, 0.9), limit ?? size * 1.15)
         HStack(alignment: .top, spacing: value * 0.03) {
-            Text(text.replacingOccurrences(of: "°", with: ""))
+            Text(TightText.make(text.replacingOccurrences(of: "°", with: ""), size: value))
                 .font(.system(size: value, weight: .regular, design: .serif))
-                .tracking(-value * 0.045)
+                // Le chiffre ne rétrécit que s'il manque de largeur, jamais de hauteur.
+                .fixedSize(horizontal: false, vertical: true)
             Text("°")
                 .font(.system(size: value * 0.46, weight: .regular, design: .serif))
                 .padding(.top, value * 0.10)

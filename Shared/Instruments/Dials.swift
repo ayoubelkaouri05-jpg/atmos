@@ -189,7 +189,7 @@ struct WeekBand: View {
                 let isSelected = selected == day.date
                 if isSelected {
                     var mark = Path()
-                    mark.move(to: highs[i]); mark.addLine(to: CGPoint(x: highs[i].x, y: size.height - footer + 2))
+                    mark.move(to: CGPoint(x: lows[i].x, y: lows[i].y + figureSize * 1.45)); mark.addLine(to: CGPoint(x: highs[i].x, y: size.height - footer + 2))
                     context.stroke(mark, with: .color(palette.mark), lineWidth: 1)
                     context.fill(Path(ellipseIn: CGRect(x: highs[i].x - 3, y: highs[i].y - 3, width: 6, height: 6)), with: .color(palette.mark))
                 }

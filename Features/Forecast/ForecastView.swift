@@ -69,6 +69,7 @@ struct ForecastView: View {
                     .padding(24)
             }
         }
+        .defaultScrollAnchor(LaunchOptions.scrollAnchor)
         .refreshable { await model.refresh(force: true) }
     }
 

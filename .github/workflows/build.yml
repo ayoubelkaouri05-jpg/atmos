@@ -56,20 +56,21 @@ jobs:
           xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/ATMOS.app
           xcrun simctl privacy "$UDID" grant location app.atmos.weather
           xcrun simctl location "$UDID" set 48.86,2.35
-          shot() { # nom, puis arguments de lancement
-            name=$1; shift
+          shot() { # nom, attente, puis arguments de lancement
+            name=$1; pause=$2; shift 2
             xcrun simctl launch --terminate-running-process "$UDID" app.atmos.weather "$@"
-            sleep 10
+            sleep $pause
             xcrun simctl io "$UDID" screenshot "$OUT/screens/$name.png"
           }
-          for theme in dark light; do
-            for tab in home forecast radar; do shot "$tab-$theme" -atmosTab $tab -atmosTheme $theme; done
-            shot "widgets-$theme" -atmosTab settings -atmosWidgets YES -atmosTheme $theme
-          done
-          xcrun simctl uninstall "$UDID" app.atmos.weather
-          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/ATMOS.app
-          xcrun simctl privacy "$UDID" reset location app.atmos.weather
-          shot premier-lancement -atmosTheme dark
+          shot home-dark 45 -atmosTab home -atmosTheme dark
+          shot radar-dark 30 -atmosTab radar -atmosTheme dark
+          shot forecast-dark 20 -atmosTab forecast -atmosTheme dark
+          shot home-bas-dark 22 -atmosTab home -atmosBottom YES -atmosTheme dark
+          shot forecast-bas-dark 20 -atmosTab forecast -atmosBottom YES -atmosTheme dark
+          shot home-light 25 -atmosTab home -atmosTheme light
+          shot radar-light 30 -atmosTab radar -atmosTheme light
+          shot forecast-light 20 -atmosTab forecast -atmosTheme light
+          shot settings-light 20 -atmosTab settings -atmosTheme light
 
       - name: Construire l'IPA
         run: |

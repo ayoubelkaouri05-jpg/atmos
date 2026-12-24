@@ -19,7 +19,7 @@ struct OnboardingView: View {
             GeometryReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Atmos")
+                        Text(TightText.make("Atmos", size: 104))
                             .figureTitle()
                             .accessibilityAddTraits(.isHeader)
                         Text("Weather, made atmospheric.")
