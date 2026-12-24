@@ -121,3 +121,24 @@ struct FreshnessLine: View {
         return model.isRefreshing ? "Actualisation…" : "Relevé reçu \(age)"
     }
 }
+
+private struct StatusBarCover: ViewModifier {
+    @Environment(\.palette) private var palette
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            Color.clear
+                .frame(height: 0)
+                .background { palette.field.opacity(0.95).ignoresSafeArea(edges: .top) }
+                .opacity(opacity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+extension View {
+    /// Le texte qui défile ne se mêle pas à l'heure ni aux icônes d'iOS.
+    func statusBarCover(opacity: Double = 1) -> some View { modifier(StatusBarCover(opacity: opacity)) }
+}

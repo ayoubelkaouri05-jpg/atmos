@@ -79,6 +79,7 @@ private struct BulletinPage: View {
                 .scrollIndicators(.hidden)
                 .refreshable { await model.refresh(force: true) }
             }
+            .statusBarCover(opacity: min(max(Double(scroll) / 140, 0), 1))
             .onPreferenceChange(ScrollKey.self) { scroll = max($0, 0) }
         }
     }

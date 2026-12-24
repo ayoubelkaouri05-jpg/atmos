@@ -2,6 +2,8 @@
 
 *Weather, made atmospheric.* Application météo iPhone (iOS 17 et plus) et ses widgets, en Swift et SwiftUI, sans dépendance externe.
 
+Direction artistique : un observatoire atmosphérique. Les lignes tracées sur le ciel sont de vraies isobares, calculées à partir de 63 points de pression Open-Meteo autour du lieu. Le cuivre ne marque que « ici » et « maintenant ».
+
 ## Installer sans Mac
 
 1. Récupérez `ATMOS.ipa` dans la version « derniere-version » de ce dépôt.

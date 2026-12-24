@@ -26,6 +26,7 @@ struct PlatePage<Content: View>: View {
             .padding(.top, back == nil ? 22 : 6)
             .padding(.bottom, 40)
         }
+        .statusBarCover()
         .background(palette.field.ignoresSafeArea())
     }
 }

@@ -70,6 +70,7 @@ struct ForecastView: View {
             }
         }
         .defaultScrollAnchor(LaunchOptions.scrollAnchor)
+        .statusBarCover()
         .refreshable { await model.refresh(force: true) }
     }
 
@@ -287,7 +288,7 @@ private struct HourRiver: View {
             if let chance = hour.precipitationProbability {
                 HStack(spacing: 8) {
                     if let rain = hour.precipitation, rain > 0 {
-                        Text(formatter.precipitation(rain)).font(.reading(.caption)).foregroundStyle(palette.soft)
+                        Text(formatter.precipitation(rain)).font(.reading(.caption)).foregroundStyle(palette.soft).lineLimit(1).fixedSize()
                     }
                     RainHatch(chance: chance).frame(width: 30, height: 20)
                     value(formatter.percent(chance), isStrong: chance >= 40)

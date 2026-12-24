@@ -39,7 +39,7 @@ struct TemperatureFigure: View {
 
     var body: some View {
         let value = min(size * max(unit, 0.9), limit ?? size * 1.15)
-        HStack(alignment: .top, spacing: value * 0.03) {
+        HStack(alignment: .top, spacing: value * -0.01) {
             Text(TightText.make(text.replacingOccurrences(of: "°", with: ""), size: value))
                 .font(.system(size: value, weight: .regular, design: .serif))
                 // Le chiffre ne rétrécit que s'il manque de largeur, jamais de hauteur.

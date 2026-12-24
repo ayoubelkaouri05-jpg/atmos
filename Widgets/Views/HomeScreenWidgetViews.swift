@@ -134,6 +134,7 @@ private struct MediumPlate: View {
                 VStack(alignment: .leading, spacing: 9) {
                     TemperatureFigure(text: line.temperature, size: 80, limit: 82).widgetAccentable()
                     Text(line.condition).font(.reading(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(width: 112, alignment: .leading)
                 .padding(.leading, 14)
