@@ -1,0 +1,87 @@
+name: ATMOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: atmos
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer
+        run: |
+          mkdir -p "$OUT/widgets" "$OUT/screens"
+          xcodebuild -version | tee "$OUT/xcode.txt"
+          xcodebuild -list -project ATMOS.xcodeproj | tee -a "$OUT/xcode.txt"
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          best = None
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m: continue
+              for d in devices:
+                  if re.fullmatch(r"iPhone \d+", d["name"]):
+                      best = max(best or ((0,0),"",""), ((int(m[1]), int(m[2])), d["name"], d["udid"]))
+          print(best[2])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Compiler et tester
+        env:
+          TEST_RUNNER_ATMOS_SNAPSHOTS: ${{ github.workspace }}/out/widgets
+          TEST_RUNNER_ATMOS_LIVE: "1"
+        run: |
+          set -o pipefail
+          xcodebuild test -project ATMOS.xcodeproj -scheme ATMOS -destination "id=$UDID" \
+            -derivedDataPath dd 2>&1 | tee "$OUT/test.log" | grep -E "error:|warning:|Test Case|TEST|BUILD" 
+      - name: Captures de l'app
+        run: |
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/ATMOS.app
+          xcrun simctl privacy "$UDID" grant location app.atmos.weather
+          xcrun simctl location "$UDID" set 48.86,2.35
+          for theme in dark light; do
+            xcrun simctl ui "$UDID" appearance $theme
+            for tab in home forecast radar settings; do
+              xcrun simctl launch --terminate-running-process "$UDID" app.atmos.weather -atmosTab $tab
+              sleep 12
+              xcrun simctl io "$UDID" screenshot "$OUT/screens/$tab-$theme.png"
+            done
+          done
+      - name: Construire l'IPA
+        run: |
+          set -o pipefail
+          xcodebuild build -project ATMOS.xcodeproj -scheme ATMOS -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath dd-ios CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee "$OUT/release.log" | grep -E "error:|BUILD"
+          mkdir -p Payload
+          cp -R dd-ios/Build/Products/Release-iphoneos/ATMOS.app Payload/
+          # Signature ad hoc avec les droits : c'est là que l'outil d'installation lit l'App Group.
+          codesign -f -s - --entitlements Config/ATMOS.entitlements Payload/ATMOS.app/PlugIns/ATMOSWidgets.appex
+          codesign -f -s - --entitlements Config/ATMOS.entitlements Payload/ATMOS.app
+          codesign -d --entitlements - Payload/ATMOS.app/PlugIns/ATMOSWidgets.appex 2>&1 | grep -q group.app.atmos.weather
+          zip -qry "$OUT/ATMOS.ipa" Payload
+      - name: Publier l'IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete derniere-version --yes --cleanup-tag || true
+          gh release create derniere-version "$OUT/ATMOS.ipa" --target "$GITHUB_SHA" --title "ATMOS" \
+            --notes "Fichier à installer avec AltStore ou Sideloadly. Voir README."
+      - name: Déposer les journaux et captures
+        if: always()
+        run: |
+          cd "$OUT"
+          rm -f ATMOS.ipa
+          git init -q -b ci-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Résultats de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-output

@@ -1,0 +1,133 @@
+import SwiftUI
+import WidgetKit
+
+@main
+struct AtmosWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        AtmosHomeWidget()
+        AtmosLockWidget()
+    }
+}
+
+/// Lit l'instantané partagé. Le réseau n'est sollicité que si cet instantané est périmé,
+/// et une seule fois pour tous les widgets d'un même réveil.
+struct AtmosProvider: TimelineProvider {
+    private static let repository = WeatherRepository()
+    /// Âge à partir duquel un widget peut demander des données fraîches.
+    private static let staleAfter: TimeInterval = 40 * 60
+
+    func placeholder(in context: Context) -> AtmosEntry {
+        AtmosEntry(date: Date(), snapshot: nil, settings: AtmosSettings())
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (AtmosEntry) -> Void) {
+        completion(Self.entry(at: Date()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<AtmosEntry>) -> Void) {
+        Task {
+            let cache = WeatherCache()
+            let settings = cache.settings()
+            var snapshot = cache.snapshot()
+            let now = Date()
+            var refreshed = true
+
+            if settings.widgets.selfRefresh, let known = snapshot, known.age(at: now) > Self.staleAfter {
+                do {
+                    snapshot = try await Self.repository.weather(for: known.place, maxAge: Self.staleAfter)
+                } catch {
+                    refreshed = false // Hors connexion : on garde le dernier instantané.
+                }
+            }
+            completion(Self.timeline(snapshot: snapshot, settings: settings, now: now, refreshed: refreshed))
+        }
+    }
+
+    static func entry(at date: Date) -> AtmosEntry {
+        let cache = WeatherCache()
+        return AtmosEntry(date: date, snapshot: cache.snapshot(), settings: cache.settings())
+    }
+
+    /// Une entrée tout de suite, puis une par heure pleine : même sans réveil, le widget suit la prévision.
+    /// iOS décide du moment réel du rafraîchissement ; `.after` n'est qu'une demande.
+    static func timeline(snapshot: WeatherSnapshot?, settings: AtmosSettings,
+                         now: Date, refreshed: Bool) -> Timeline<AtmosEntry> {
+        var dates = [now]
+        if snapshot != nil {
+            let nextHour = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600 + 3600)
+            dates += (0..<12).map { nextHour.addingTimeInterval(Double($0) * 3600) }
+        }
+        let entries = dates.map { AtmosEntry(date: $0, snapshot: snapshot, settings: settings) }
+        let delay: TimeInterval = refreshed ? 60 * 60 : 30 * 60
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(delay)))
+    }
+}
+
+struct AtmosHomeWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "app.atmos.home", provider: AtmosProvider()) { entry in
+            HomeWidgetEntryView(entry: entry)
+        }
+        .configurationDisplayName("ATMOS")
+        .description("La météo du moment et des prochaines heures.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+private struct HomeWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: AtmosEntry
+
+    var body: some View {
+        let view = HomeWidgetView(entry: entry, format: format)
+        WidgetTheme(settings: entry.settings) { view }
+            .containerBackground(for: .widget) {
+                WidgetTheme(settings: entry.settings) { WidgetSky(scene: view.scene) }
+            }
+            .widgetURL(URL(string: format == .small ? "atmos://home" : "atmos://forecast"))
+    }
+
+    private var format: HomeWidgetFormat {
+        switch family {
+        case .systemMedium: return .medium
+        case .systemLarge: return .large
+        default: return .small
+        }
+    }
+}
+
+struct AtmosLockWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "app.atmos.lock", provider: AtmosProvider()) { entry in
+            LockWidgetEntryView(entry: entry)
+        }
+        .configurationDisplayName("ATMOS")
+        .description("La météo sur l’écran verrouillé.")
+        .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
+    }
+}
+
+private struct LockWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: AtmosEntry
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryInline: InlineWeather(entry: entry)
+            case .accessoryCircular: CircularWeather(entry: entry)
+            default: RectangularWeather(entry: entry)
+            }
+        }
+        .containerBackground(for: .widget) { AccessoryBackdrop(isCircular: family == .accessoryCircular) }
+        .widgetURL(URL(string: "atmos://home"))
+    }
+}
+
+private struct AccessoryBackdrop: View {
+    let isCircular: Bool
+    var body: some View {
+        if isCircular { AccessoryWidgetBackground() } else { Color.clear }
+    }
+}

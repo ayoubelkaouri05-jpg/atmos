@@ -1,0 +1,256 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D1BA1296C8FE417AF9081605 /* Embed ATMOSWidgets.appex */ = {isa = PBXBuildFile; fileRef = A0E2BE567288F9504297F903; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); };};
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		02DD6520AEA9BD095EE36745 /* proxy app-widget */ = {isa = PBXContainerItemProxy; containerPortal = 9E727FDD3AEC8274F4668544; proxyType = 1; remoteGlobalIDString = DF3CCCFB99BE008BBD7C280F; remoteInfo = ATMOSWidgets;};
+		8F0AD456A10FCAC93A704F98 /* proxy tests-app */ = {isa = PBXContainerItemProxy; containerPortal = 9E727FDD3AEC8274F4668544; proxyType = 1; remoteGlobalIDString = F10A6DE85E151D7ABFE8799E; remoteInfo = ATMOS;};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E476FBF0466C0D63C6920F3D /* Embed Foundation Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (
+				D1BA1296C8FE417AF9081605 /* Embed ATMOSWidgets.appex */,
+			); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0;};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		6005CC6C7A957F25B895C49C /* Config/App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Config/App-Info.plist"; sourceTree = "<group>";};
+		88087D1172B691FE6F8EC67B /* Config/Widget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Config/Widget-Info.plist"; sourceTree = "<group>";};
+		77A35372101DC50373FEE689 /* Config/ATMOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Config/ATMOS.entitlements"; sourceTree = "<group>";};
+		04C6E90FAAC2675AA89E2176 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>";};
+		430D1415D3E6E5548601A589 /* ATMOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ATMOS.app; sourceTree = BUILT_PRODUCTS_DIR;};
+		A0E2BE567288F9504297F903 /* ATMOSWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ATMOSWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR;};
+		D5C233051533516B295A7312 /* ATMOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ATMOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		AC863F346E618F9A959B5C95 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "App"; sourceTree = "<group>";};
+		83168E6CB289D732CC78427B /* Core */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Core"; sourceTree = "<group>";};
+		25AC429F9072293D27A836EE /* Models */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Models"; sourceTree = "<group>";};
+		992A0F0542384F1EE5EF51B7 /* Services */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Services"; sourceTree = "<group>";};
+		98F770B0AF18CA763421BAC2 /* Features */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Features"; sourceTree = "<group>";};
+		22EE07DC8FA1E269F307D8C5 /* Widgets/Views */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Widgets/Views"; sourceTree = "<group>";};
+		C8803E1A0993FC10A44B76FE /* Widgets/Extension */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Widgets/Extension"; sourceTree = "<group>";};
+		A6156EA9D66FEF24E87E841F /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Shared"; sourceTree = "<group>";};
+		3861219C7582626CAC7850F7 /* Tests/Unit */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Tests/Unit"; sourceTree = "<group>";};
+		4345ABF23A062EFA35901E95 /* Tests/Snapshots */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "Tests/Snapshots"; sourceTree = "<group>";};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3EC1F557CE93F6E020D42F19 /* Frameworks ATMOS */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		A499A0000ACDD17B0C970252 /* Frameworks ATMOSWidgets */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		2E2D15283077E01CE68B1FE5 /* Frameworks ATMOSTests */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		068F80C7519D0528FB08E821 /* Products */ = {isa = PBXGroup; children = (
+				430D1415D3E6E5548601A589 /* ATMOS.app */,
+				A0E2BE567288F9504297F903 /* ATMOSWidgets.appex */,
+				D5C233051533516B295A7312 /* ATMOSTests.xctest */,
+			); name = Products; sourceTree = "<group>";};
+		FA03EB688AD8AA1DB593D33D /* Root */ = {isa = PBXGroup; children = (
+				AC863F346E618F9A959B5C95 /* App */,
+				83168E6CB289D732CC78427B /* Core */,
+				25AC429F9072293D27A836EE /* Models */,
+				992A0F0542384F1EE5EF51B7 /* Services */,
+				98F770B0AF18CA763421BAC2 /* Features */,
+				22EE07DC8FA1E269F307D8C5 /* Widgets/Views */,
+				C8803E1A0993FC10A44B76FE /* Widgets/Extension */,
+				A6156EA9D66FEF24E87E841F /* Shared */,
+				3861219C7582626CAC7850F7 /* Tests/Unit */,
+				4345ABF23A062EFA35901E95 /* Tests/Snapshots */,
+				6005CC6C7A957F25B895C49C /* Config/App-Info.plist */,
+				88087D1172B691FE6F8EC67B /* Config/Widget-Info.plist */,
+				77A35372101DC50373FEE689 /* Config/ATMOS.entitlements */,
+				04C6E90FAAC2675AA89E2176 /* README.md */,
+				068F80C7519D0528FB08E821 /* Products */,
+			); sourceTree = "<group>";};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F10A6DE85E151D7ABFE8799E /* target ATMOS */ = {isa = PBXNativeTarget; buildConfigurationList = 33F525DBC102F018403DA909; buildPhases = (
+				B9D5C4C349F6BE643721A5D8 /* Sources ATMOS */,
+				3EC1F557CE93F6E020D42F19 /* Frameworks ATMOS */,
+				2B3A5667A6B09C917B2AA11D /* Resources ATMOS */,
+				E476FBF0466C0D63C6920F3D /* Embed Foundation Extensions */,
+			); buildRules = (); dependencies = (
+				600AAECC8A71E421AD27B48F /* dependency app-widget */,
+			); fileSystemSynchronizedGroups = (
+				AC863F346E618F9A959B5C95 /* App */,
+				98F770B0AF18CA763421BAC2 /* Features */,
+				83168E6CB289D732CC78427B /* Core */,
+				25AC429F9072293D27A836EE /* Models */,
+				992A0F0542384F1EE5EF51B7 /* Services */,
+				22EE07DC8FA1E269F307D8C5 /* Widgets/Views */,
+				A6156EA9D66FEF24E87E841F /* Shared */,
+			); name = ATMOS; productName = ATMOS; productReference = 430D1415D3E6E5548601A589; productType = "com.apple.product-type.application";};
+		DF3CCCFB99BE008BBD7C280F /* target ATMOSWidgets */ = {isa = PBXNativeTarget; buildConfigurationList = 27F56F8C477EECFF4C3B5A18; buildPhases = (
+				403174A0FC0D76FA47964AB2 /* Sources ATMOSWidgets */,
+				A499A0000ACDD17B0C970252 /* Frameworks ATMOSWidgets */,
+				1B428264FFF6CD86DEF0B77D /* Resources ATMOSWidgets */,
+			); buildRules = (); dependencies = (
+			); fileSystemSynchronizedGroups = (
+				C8803E1A0993FC10A44B76FE /* Widgets/Extension */,
+				83168E6CB289D732CC78427B /* Core */,
+				25AC429F9072293D27A836EE /* Models */,
+				992A0F0542384F1EE5EF51B7 /* Services */,
+				22EE07DC8FA1E269F307D8C5 /* Widgets/Views */,
+				A6156EA9D66FEF24E87E841F /* Shared */,
+			); name = ATMOSWidgets; productName = ATMOSWidgets; productReference = A0E2BE567288F9504297F903; productType = "com.apple.product-type.app-extension";};
+		269A23D362D581A26CA34EAC /* target ATMOSTests */ = {isa = PBXNativeTarget; buildConfigurationList = CFDFFF71E072825EF89C340B; buildPhases = (
+				27DBC3885F99C1E32ED476C0 /* Sources ATMOSTests */,
+				2E2D15283077E01CE68B1FE5 /* Frameworks ATMOSTests */,
+				D3FB185EA590C1500B1416FA /* Resources ATMOSTests */,
+			); buildRules = (); dependencies = (
+				D897D50BCAAFDF5BAE255957 /* dependency tests-app */,
+			); fileSystemSynchronizedGroups = (
+				3861219C7582626CAC7850F7 /* Tests/Unit */,
+				4345ABF23A062EFA35901E95 /* Tests/Snapshots */,
+			); name = ATMOSTests; productName = ATMOSTests; productReference = D5C233051533516B295A7312; productType = "com.apple.product-type.bundle.unit-test";};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9E727FDD3AEC8274F4668544 /* Project */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; }; buildConfigurationList = 4DDA4D1BF44436C0F9C9AA45; developmentRegion = fr; hasScannedForEncodings = 0; knownRegions = (fr, Base, ); mainGroup = FA03EB688AD8AA1DB593D33D; preferredProjectObjectVersion = 77; productRefGroup = 068F80C7519D0528FB08E821; projectDirPath = ""; projectRoot = ""; targets = (
+				F10A6DE85E151D7ABFE8799E /* target ATMOS */,
+				DF3CCCFB99BE008BBD7C280F /* target ATMOSWidgets */,
+				269A23D362D581A26CA34EAC /* target ATMOSTests */,
+			);};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2B3A5667A6B09C917B2AA11D /* Resources ATMOS */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		1B428264FFF6CD86DEF0B77D /* Resources ATMOSWidgets */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		D3FB185EA590C1500B1416FA /* Resources ATMOSTests */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B9D5C4C349F6BE643721A5D8 /* Sources ATMOS */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		403174A0FC0D76FA47964AB2 /* Sources ATMOSWidgets */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		27DBC3885F99C1E32ED476C0 /* Sources ATMOSTests */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		600AAECC8A71E421AD27B48F /* dependency app-widget */ = {isa = PBXTargetDependency; target = DF3CCCFB99BE008BBD7C280F; targetProxy = 02DD6520AEA9BD095EE36745;};
+		D897D50BCAAFDF5BAE255957 /* dependency tests-app */ = {isa = PBXTargetDependency; target = F10A6DE85E151D7ABFE8799E; targetProxy = 8F0AD456A10FCAC93A704F98;};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		5D36D7AEAF201AF9D81525AE /* Project Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = "NO";
+				CLANG_ENABLE_MODULES = "YES";
+				CODE_SIGN_STYLE = "Automatic";
+				COPY_PHASE_STRIP = "NO";
+				CURRENT_PROJECT_VERSION = "1";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+				ENABLE_PREVIEWS = "YES";
+				ENABLE_TESTABILITY = "YES";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				GENERATE_INFOPLIST_FILE = "NO";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				MARKETING_VERSION = "1.0";
+				ONLY_ACTIVE_ARCH = "YES";
+				SDKROOT = "iphoneos";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+				SWIFT_EMIT_LOC_STRINGS = "NO";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = "5.0";
+				TARGETED_DEVICE_FAMILY = "1";
+			}; name = Debug;};
+		A196B3EE0E67863AFF947CA9 /* Project Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = "NO";
+				CLANG_ENABLE_MODULES = "YES";
+				CODE_SIGN_STYLE = "Automatic";
+				COPY_PHASE_STRIP = "NO";
+				CURRENT_PROJECT_VERSION = "1";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_PREVIEWS = "YES";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				GENERATE_INFOPLIST_FILE = "NO";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				MARKETING_VERSION = "1.0";
+				SDKROOT = "iphoneos";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				SWIFT_EMIT_LOC_STRINGS = "NO";
+				SWIFT_VERSION = "5.0";
+				TARGETED_DEVICE_FAMILY = "1";
+				VALIDATE_PRODUCT = "YES";
+			}; name = Release;};
+		23E4E343169FD373FADEE9C1 /* ATMOS Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "Config/ATMOS.entitlements";
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.atmos.weather";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			}; name = Debug;};
+		ADAACF7EF867480108F9589D /* ATMOS Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_ENTITLEMENTS = "Config/ATMOS.entitlements";
+				INFOPLIST_FILE = "Config/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.atmos.weather";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			}; name = Release;};
+		B533A7E0157EB6DA968C4C46 /* ATMOSWidgets Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = "YES";
+				CODE_SIGN_ENTITLEMENTS = "Config/ATMOS.entitlements";
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.atmos.weather.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			}; name = Debug;};
+		2D7373D931FF1D336B9A9348 /* ATMOSWidgets Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = "YES";
+				CODE_SIGN_ENTITLEMENTS = "Config/ATMOS.entitlements";
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.atmos.weather.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			}; name = Release;};
+		67EBA48511BBF1BDB3252BC0 /* ATMOSTests Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.atmos.weather.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ATMOS.app/ATMOS";
+			}; name = Debug;};
+		EE71A7F879D2192D07D2AD07 /* ATMOSTests Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = "YES";
+				PRODUCT_BUNDLE_IDENTIFIER = "app.atmos.weather.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ATMOS.app/ATMOS";
+			}; name = Release;};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4DDA4D1BF44436C0F9C9AA45 /* configs Project */ = {isa = XCConfigurationList; buildConfigurations = (
+				5D36D7AEAF201AF9D81525AE /* Project Debug */,
+				A196B3EE0E67863AFF947CA9 /* Project Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		33F525DBC102F018403DA909 /* configs ATMOS */ = {isa = XCConfigurationList; buildConfigurations = (
+				23E4E343169FD373FADEE9C1 /* ATMOS Debug */,
+				ADAACF7EF867480108F9589D /* ATMOS Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		27F56F8C477EECFF4C3B5A18 /* configs ATMOSWidgets */ = {isa = XCConfigurationList; buildConfigurations = (
+				B533A7E0157EB6DA968C4C46 /* ATMOSWidgets Debug */,
+				2D7373D931FF1D336B9A9348 /* ATMOSWidgets Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		CFDFFF71E072825EF89C340B /* configs ATMOSTests */ = {isa = XCConfigurationList; buildConfigurations = (
+				67EBA48511BBF1BDB3252BC0 /* ATMOSTests Debug */,
+				EE71A7F879D2192D07D2AD07 /* ATMOSTests Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+/* End XCConfigurationList section */
+	};
+	rootObject = 9E727FDD3AEC8274F4668544 /* Project object */;
+}

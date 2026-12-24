@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+dd/
+dd-ios/
+out/
+Payload/
+*.ipa
+xcuserdata/
+__pycache__/
