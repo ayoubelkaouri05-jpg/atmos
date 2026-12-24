@@ -35,6 +35,7 @@ Ouvrez `ATMOS.xcodeproj` (Xcode 16 ou plus), choisissez votre équipe pour les c
 
 - iOS décide du moment où les widgets et les tâches de fond s'actualisent. Une alerte peut arriver tard ou ne pas partir.
 - L'alerte de pluie imminente n'existe que là où Open-Meteo a un modèle natif au quart d'heure (Europe de l'Ouest et centrale, États-Unis).
+- Les widgets suivent la position de l'iPhone si on les y autorise, au rythme de leurs actualisations : le changement de ville n'est pas immédiat.
 - Le radar montre les 2 dernières heures, sans prévision, avec un détail limité au zoom 7 de RainViewer.
 
 ## Sources

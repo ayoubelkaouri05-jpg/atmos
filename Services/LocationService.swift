@@ -1,16 +1,21 @@
 import CoreLocation
 import Foundation
 
-/// Position ponctuelle, uniquement pendant l'utilisation de l'app. Aucun suivi continu.
+/// Position ponctuelle : quand l'app est ouverte, ou quand iOS actualise un widget. Aucun suivi continu.
 @MainActor
 final class LocationService: NSObject {
+    /// Instance commune à tous les widgets d'un même réveil.
+    static let widgets = LocationService(timeout: 6)
+
+    private let limit: TimeInterval
     private let manager = CLLocationManager()
     private let geocoder = CLGeocoder()
     private var authorizationWaiters: [CheckedContinuation<CLAuthorizationStatus, Never>] = []
     private var locationWaiters: [CheckedContinuation<CLLocation, Error>] = []
     private var timeout: Task<Void, Never>?
 
-    override init() {
+    init(timeout: TimeInterval = 15) {
+        limit = timeout
         super.init()
         manager.delegate = self
         // Un kilomètre suffit pour la météo, et ménage la batterie comme la vie privée.
@@ -42,6 +47,16 @@ final class LocationService: NSObject {
                      coordinate: coordinate, source: .device)
     }
 
+    /// Lieu à afficher dans un widget. Une ville choisie à la main est toujours respectée.
+    /// Sans autorisation ou sans position, on garde le dernier lieu connu.
+    func widgetPlace(manual: Place?, known: Place?) async -> Place? {
+        if let manual { return manual }
+        guard manager.isAuthorizedForWidgetUpdates, let located = try? await currentPlace() else { return known }
+        // Petit déplacement : on garde le lieu connu, et donc ses données encore fraîches.
+        if let known, known.source == .device, known.coordinate.distance(to: located.coordinate) < 3 { return known }
+        return located
+    }
+
     private func currentLocation() async throws -> CLLocation {
         if let last = manager.location, Date().timeIntervalSince(last.timestamp) < 10 * 60,
            last.horizontalAccuracy >= 0, last.horizontalAccuracy < 10_000 {
@@ -51,8 +66,9 @@ final class LocationService: NSObject {
             locationWaiters.append(continuation)
             guard locationWaiters.count == 1 else { return }
             manager.requestLocation()
+            let nanoseconds = UInt64(limit * 1_000_000_000)
             timeout = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                try? await Task.sleep(nanoseconds: nanoseconds)
                 guard !Task.isCancelled else { return }
                 self?.finish(.failure(AtmosError.locationUnavailable))
             }

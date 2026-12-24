@@ -26,7 +26,7 @@ struct OnboardingView: View {
                         .foregroundStyle(palette.soft)
                     Text(isDenied
                          ? "La position est désactivée pour ATMOS. Choisissez une ville, ou réactivez-la dans les Réglages d’iOS."
-                         : "ATMOS a besoin d’un lieu. Votre position n’est lue que lorsque l’app est ouverte, et elle est arrondie à environ un kilomètre avant tout envoi.")
+                         : "ATMOS a besoin d’un lieu. Votre position est lue quand l’app est ouverte ou quand un widget s’actualise, et elle est arrondie à environ un kilomètre avant tout envoi.")
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 36)

@@ -48,7 +48,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Lieu")
                 } footer: {
-                    Text("Position lue uniquement quand l’app est ouverte, puis arrondie à environ un kilomètre.")
+                    Text("Position lue quand l’app est ouverte ou quand un widget s’actualise, puis arrondie à environ un kilomètre. iOS vous demandera d’autoriser les widgets séparément.")
                 }
                 .listRowBackground(palette.surface)
 
@@ -155,7 +155,7 @@ struct WidgetSettingsView: View {
                 }
                 Toggle("Actualisation autonome", isOn: $model.settings.widgets.selfRefresh)
             } footer: {
-                Text("Quand ses données ont plus de 40 minutes, un widget peut les actualiser une fois sans ouvrir l’app. iOS fixe le rythme réel, souvent entre 15 et 60 minutes.")
+                Text("Quand ses données ont plus de 40 minutes, un widget peut les actualiser une fois sans ouvrir l’app. Il suit aussi votre position si vous l’autorisez. iOS fixe le rythme réel, souvent entre 15 et 60 minutes.")
             }
             .listRowBackground(palette.surface)
 

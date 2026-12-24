@@ -9,8 +9,8 @@ struct AtmosWidgetBundle: WidgetBundle {
     }
 }
 
-/// Lit l'instantané partagé. Le réseau n'est sollicité que si cet instantané est périmé,
-/// et une seule fois pour tous les widgets d'un même réveil.
+/// Lit l'instantané partagé. Le réseau n'est sollicité que si cet instantané est périmé ou si l'iPhone
+/// a changé de ville, et une seule fois pour tous les widgets d'un même réveil.
 struct AtmosProvider: TimelineProvider {
     private static let repository = WeatherRepository()
     /// Âge à partir duquel un widget peut demander des données fraîches.
@@ -32,11 +32,13 @@ struct AtmosProvider: TimelineProvider {
             let now = Date()
             var refreshed = true
 
-            if settings.widgets.selfRefresh, let known = snapshot, known.age(at: now) > Self.staleAfter {
+            if settings.widgets.selfRefresh,
+               let place = await LocationService.widgets.widgetPlace(manual: settings.manualPlace, known: snapshot?.place) {
                 do {
-                    snapshot = try await Self.repository.weather(for: known.place, maxAge: Self.staleAfter)
+                    // Réutilise le cache s'il concerne ce lieu et a moins de 40 minutes.
+                    snapshot = try await Self.repository.weather(for: place, maxAge: Self.staleAfter)
                 } catch {
-                    refreshed = false // Hors connexion : on garde le dernier instantané.
+                    refreshed = false // Hors connexion : on garde le dernier instantané, qui porte le nom de sa ville.
                 }
             }
             completion(Self.timeline(snapshot: snapshot, settings: settings, now: now, refreshed: refreshed))
