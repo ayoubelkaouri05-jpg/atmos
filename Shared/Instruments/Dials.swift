@@ -59,25 +59,27 @@ struct WindRose: View {
             let center = CGPoint(x: size.width / 2, y: size.height / 2), radius = min(size.width, size.height) / 2 - 11
             var ticks = Path()
             for degree in stride(from: 0, to: 360, by: 10) {
-                let a = Double(degree) * .pi / 180, inner = radius - (degree % 90 == 0 ? 9 : 4)
-                ticks.move(to: CGPoint(x: center.x + sin(a) * inner, y: center.y - cos(a) * inner))
-                ticks.addLine(to: CGPoint(x: center.x + sin(a) * radius, y: center.y - cos(a) * radius))
+                let a: Double = Double(degree) * Double.pi / 180
+                let inner: CGFloat = radius - (degree % 90 == 0 ? 9 : 4)
+                ticks.move(to: Dial.point(center, a, inner))
+                ticks.addLine(to: Dial.point(center, a, radius))
             }
             context.stroke(ticks, with: .color(palette.soft.opacity(0.7)), lineWidth: 0.8)
             for (name, degree) in [("N", 0.0), ("E", 90), ("S", 180), ("O", 270)] {
-                let a = degree * .pi / 180
+                let a: Double = degree * Double.pi / 180
                 context.draw(Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(palette.soft),
-                             at: CGPoint(x: center.x + sin(a) * (radius + 7), y: center.y - cos(a) * (radius + 7)))
+                             at: Dial.point(center, a, radius + 7))
             }
             // Le vent vient de `direction` : l'aiguille part de là et traverse le cadran.
-            let a = direction * .pi / 180, reach = radius - 14
-            let tail = CGPoint(x: center.x + sin(a) * reach, y: center.y - cos(a) * reach)
-            let tip = CGPoint(x: center.x - sin(a) * reach, y: center.y + cos(a) * reach)
+            let a: Double = direction * Double.pi / 180
+            let reach: CGFloat = radius - 14
+            let tail = Dial.point(center, a, reach)
+            let tip = Dial.point(center, a + Double.pi, reach)
             var needle = Path()
             needle.move(to: tail); needle.addLine(to: tip)
             for side in [-1.0, 1.0] {
                 needle.move(to: tip)
-                needle.addLine(to: CGPoint(x: tip.x + sin(a + side * 0.42) * 12, y: tip.y - cos(a + side * 0.42) * 12))
+                needle.addLine(to: Dial.point(tip, a + side * 0.42, 12))
             }
             context.stroke(needle, with: .color(palette.mark), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
@@ -124,7 +126,10 @@ struct SunArc: View {
     var body: some View {
         Canvas { context, size in
             let base = size.height - 6, height = size.height - 16
-            func point(_ t: Double) -> CGPoint { CGPoint(x: size.width * t, y: base - sin(t * .pi) * height) }
+            func point(_ t: Double) -> CGPoint {
+                let rise: Double = sin(t * Double.pi)
+                return CGPoint(x: size.width * CGFloat(t), y: base - CGFloat(rise) * height)
+            }
             var arc = Path()
             arc.addLines(stride(from: 0.0, through: 1.0, by: 0.02).map(point))
             context.stroke(arc, with: .color(palette.soft.opacity(0.7)), style: StrokeStyle(lineWidth: 0.8, dash: [2, 3]))

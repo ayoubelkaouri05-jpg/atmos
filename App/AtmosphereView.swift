@@ -24,7 +24,7 @@ struct AtmosphereState: Equatable {
     }
 
     /// Composante est-ouest du vent : positive vers la droite, le regard tourné vers le nord.
-    var drift: Double { -sin(windDirection * .pi / 180) }
+    var drift: Double { -sin(windDirection * Double.pi / 180) }
 }
 
 /// Ciel vivant. Un seul minuteur pour toutes les couches, suspendu dès que l'app n'est plus active,
@@ -75,15 +75,16 @@ struct AtmosphereView: View {
         // Débord latéral : la dérive ne découvre jamais le bord de l'image.
         let full = CGSize(width: size.width + 120, height: size.height * 1.06)
         // De 8 points par cycle par temps calme à 58 par grand vent.
-        let reach = min(8 + state.windSpeed * 0.7, 58)
-        let wind = CGPoint(x: state.drift * reach, y: -cos(state.windDirection * .pi / 180) * -reach * 0.16)
+        let reach: Double = min(8 + state.windSpeed * 0.7, 58)
+        let northward: Double = cos(state.windDirection * Double.pi / 180)
+        let wind = (x: Float(state.drift * reach), y: Float(northward * reach * 0.16))
         return Image("sky-\(state.scene.rawValue)-\(palette.suffix)")
             .resizable()
             .scaledToFill()
             .frame(width: full.width, height: full.height)
             .layerEffect(
                 ShaderLibrary.atmosFlow(.float2(Float(full.width), Float(full.height)), .float(Float(time)),
-                                        .float2(Float(wind.x), Float(wind.y))),
+                                        .float2(wind.x, wind.y)),
                 maxSampleOffset: CGSize(width: 60, height: 14),
                 isEnabled: !isPaused)
             .frame(width: size.width, height: size.height, alignment: .center)
@@ -130,8 +131,9 @@ struct AtmosphereView: View {
     private func drawSun(_ context: GraphicsContext, _ size: CGSize, _ time: Double, strength: Double) {
         guard let sun = state.sun else { return }
         let horizon = size.height * 0.79
-        let center = CGPoint(x: size.width * (0.10 + 0.80 * sun), y: horizon - sin(sun * .pi) * size.height * 0.52)
-        let breath = 1 + 0.02 * sin(time * 0.5)
+        let elevation: Double = sin(sun * Double.pi), pulse: Double = sin(time * 0.5)
+        let center = CGPoint(x: size.width * CGFloat(0.10 + 0.80 * sun), y: horizon - CGFloat(elevation) * size.height * 0.52)
+        let breath = CGFloat(1 + 0.02 * pulse)
         let light = Color(hex: palette.isDark ? 0xE8E2D6 : 0xFFFDF8)
         let glow = size.width * 0.62 * breath
         context.fill(Path(ellipseIn: CGRect(x: center.x - glow, y: center.y - glow, width: glow * 2, height: glow * 2)),
@@ -141,7 +143,7 @@ struct AtmosphereView: View {
                                            center: center, startRadius: 0, endRadius: glow))
         let radius = size.width * 0.33 * breath
         let halo = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
-        context.stroke(halo, with: .color(light.opacity((0.17 + 0.05 * sin(time * 0.5)) * strength)), lineWidth: 5)
+        context.stroke(halo, with: .color(light.opacity((0.17 + 0.05 * pulse) * strength)), lineWidth: 5)
         context.stroke(halo, with: .color(light.opacity(0.26 * strength)), lineWidth: 0.8)
     }
 
@@ -194,7 +196,8 @@ struct AtmosphereView: View {
         for p in Self.particles.prefix(count) {
             let progress = (p.phase + time * (0.03 + 0.05 * p.depth)).truncatingRemainder(dividingBy: 1)
             let radius = 0.7 + 1.7 * p.depth, y = progress * (size.height + 20) - 10
-            let x = (p.x * 1.4 - 0.2) * size.width + slant * y + sin(time * (0.3 + 0.5 * p.sway) + p.phase * 6.28) * (5 + 11 * p.sway)
+            let sway: Double = sin(time * (0.3 + 0.5 * p.sway) + p.phase * 6.28) * (5 + 11 * p.sway)
+            let x = (p.x * 1.4 - 0.2) * size.width + slant * y + sway
             layers[min(Int(p.depth * 3), 2)].addEllipse(in: CGRect(x: x, y: y, width: radius * 2, height: radius * 2))
         }
         for (i, path) in layers.enumerated() {

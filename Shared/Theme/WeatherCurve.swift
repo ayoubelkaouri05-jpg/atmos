@@ -65,3 +65,11 @@ enum CurveMath {
         }
     }
 }
+
+/// Point d'un cadran : angle en radians, compté depuis le haut dans le sens horaire.
+enum Dial {
+    static func point(_ center: CGPoint, _ angle: Double, _ radius: CGFloat) -> CGPoint {
+        let horizontal: Double = sin(angle), vertical: Double = cos(angle)
+        return CGPoint(x: center.x + CGFloat(horizontal) * radius, y: center.y - CGFloat(vertical) * radius)
+    }
+}

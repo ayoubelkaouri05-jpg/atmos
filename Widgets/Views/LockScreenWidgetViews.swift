@@ -59,10 +59,10 @@ private struct DialTicks: View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2), radius = min(size.width, size.height) / 2 - 2
             func mark(_ t: Double, _ length: CGFloat, _ width: CGFloat, _ opacity: Double) {
-                let a = (-135 + 270 * t) * .pi / 180
+                let a: Double = (-135 + 270 * t) * Double.pi / 180
                 var path = Path()
-                path.move(to: CGPoint(x: center.x + sin(a) * (radius - length), y: center.y - cos(a) * (radius - length)))
-                path.addLine(to: CGPoint(x: center.x + sin(a) * radius, y: center.y - cos(a) * radius))
+                path.move(to: Dial.point(center, a, radius - length))
+                path.addLine(to: Dial.point(center, a, radius))
                 context.stroke(path, with: .color(.white.opacity(opacity)), style: StrokeStyle(lineWidth: width, lineCap: .round))
             }
             for i in 0...30 { mark(Double(i) / 30, i % 15 == 0 ? 5 : 3, 1, 0.55) }
