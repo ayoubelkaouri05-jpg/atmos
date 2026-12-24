@@ -13,6 +13,7 @@ struct OpenMeteoResponse: Decodable {
         let wind_speed_10m: Double?
         let wind_direction_10m: Double?
         let wind_gusts_10m: Double?
+        let pressure_msl: Double?
     }
     struct Hourly: Decodable {
         let time: [TimeInterval]
@@ -27,6 +28,7 @@ struct OpenMeteoResponse: Decodable {
         let wind_gusts_10m: [Double?]?
         let uv_index: [Double?]?
         let is_day: [Int?]?
+        let pressure_msl: [Double?]?
     }
     struct Daily: Decodable {
         let time: [TimeInterval]
@@ -81,7 +83,8 @@ extension OpenMeteoResponse {
                 windSpeed: hourly.wind_speed_10m?.at(i),
                 windDirection: hourly.wind_direction_10m?.at(i),
                 windGusts: hourly.wind_gusts_10m?.at(i),
-                uvIndex: hourly.uv_index?.at(i)
+                uvIndex: hourly.uv_index?.at(i),
+                pressure: hourly.pressure_msl?.at(i)
             )
         }
 
@@ -131,7 +134,8 @@ extension OpenMeteoResponse {
                 isDay: (current.is_day ?? 1) == 1,
                 windSpeed: current.wind_speed_10m,
                 windDirection: current.wind_direction_10m,
-                windGusts: current.wind_gusts_10m
+                windGusts: current.wind_gusts_10m,
+                pressure: current.pressure_msl
             ),
             hourly: hours,
             daily: days,

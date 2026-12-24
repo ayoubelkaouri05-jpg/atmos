@@ -8,7 +8,7 @@ private func sample(_ code: Int, day: Bool = true, temperature: Double = 7, rain
     settings.widgets.theme = theme
     return AtmosEntry(date: PreviewData.date,
                       snapshot: PreviewData.snapshot(code: code, isDay: day, temperature: temperature, rainFrom: rainFrom),
-                      settings: settings)
+                      settings: settings, chart: PreviewData.chart, chartDate: PreviewData.date)
 }
 
 #Preview("Petit", as: .systemSmall) { AtmosHomeWidget() } timeline: {

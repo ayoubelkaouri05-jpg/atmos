@@ -26,6 +26,8 @@ jobs:
           mkdir -p "$OUT/widgets" "$OUT/screens"
           XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
+          # Depuis Xcode 26, le compilateur Metal est un composant séparé.
+          xcrun metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain || true
           xcodebuild -version | tee "$OUT/xcode.txt"
           xcodebuild -list -project ATMOS.xcodeproj | tee -a "$OUT/xcode.txt"
           UDID=$(xcrun simctl list devices available -j | python3 -c '

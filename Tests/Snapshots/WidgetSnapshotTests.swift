@@ -10,7 +10,7 @@ final class WidgetSnapshotTests: XCTestCase {
         var settings = AtmosSettings()
         settings.widgets.theme = light ? .light : .dark
         let snapshot = PreviewData.snapshot(code: code, isDay: day, temperature: temperature, rainFrom: rainFrom, city: city)
-        return AtmosEntry(date: PreviewData.date, snapshot: snapshot, settings: settings)
+        return AtmosEntry(date: PreviewData.date, snapshot: snapshot, settings: settings, chart: PreviewData.chart, chartDate: PreviewData.date)
     }
 
     private func save(_ view: some View, _ name: String) throws {
@@ -28,9 +28,9 @@ final class WidgetSnapshotTests: XCTestCase {
 
     private func home(_ entry: AtmosEntry, _ format: HomeWidgetFormat, _ size: CGSize, _ name: String) throws {
         let view = HomeWidgetView(entry: entry, format: format)
-        try save(WidgetTheme(settings: entry.settings) {
+        try save(WidgetTheme(settings: entry.settings, scene: view.scene) {
             view.frame(width: size.width, height: size.height)
-                .background { WidgetSky(scene: view.scene) }
+                .background { WidgetSky(entry: entry, scene: view.scene) }
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }, name)
     }
@@ -57,7 +57,7 @@ final class WidgetSnapshotTests: XCTestCase {
         let entry = entry(3)
         func lock(_ view: some View, _ width: CGFloat, _ height: CGFloat) -> some View {
             view.frame(width: width, height: height).padding(8)
-                .background(Color(hex: AtmosPalette.graphite)).environment(\.colorScheme, .dark).foregroundStyle(.white)
+                .background(Color(hex: AtmosPalette.deepInk)).environment(\.colorScheme, .dark).foregroundStyle(.white)
         }
         try save(lock(CircularWeather(entry: entry), 72, 72), "verrouille-rond")
         try save(lock(RectangularWeather(entry: entry), 160, 72), "verrouille-rectangle")
@@ -79,6 +79,17 @@ final class LiveServiceTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(snapshot.hours(from: Date(), count: 48).count, 48)
             XCTAssertNotNil(snapshot.conditions(at: Date()))
             XCTAssertGreaterThanOrEqual(snapshot.quarterHours.count, 8)
+        } catch let error as AtmosError where error == .dailyQuota || error == .rateLimited {
+            throw XCTSkip("Quota Open-Meteo atteint sur l'adresse IP partagée du serveur.")
+        }
+    }
+
+    func testPressureMap() async throws {
+        do {
+            let service = PressureService(cache: WeatherCache(directory: temporaryDirectory()))
+            let field = try await service.field(around: Fixtures.place.coordinate)
+            XCTAssertTrue(field.isValid)
+            XCTAssertFalse(IsobarTracer.chart(for: field).isobars.isEmpty)
         } catch let error as AtmosError where error == .dailyQuota || error == .rateLimited {
             throw XCTSkip("Quota Open-Meteo atteint sur l'adresse IP partagée du serveur.")
         }

@@ -37,6 +37,16 @@ struct AtmosFormatter: Sendable {
         return text + Self.nbsp + units.precipitation.label
     }
 
+    func pressure(_ hpa: Double) -> String { Self.integer(hpa) + Self.nbsp + "hPa" }
+
+    /// « 48,86° N »
+    static func latitude(_ value: Double) -> String { degrees(value, positive: "N", negative: "S") }
+    static func longitude(_ value: Double) -> String { degrees(value, positive: "E", negative: "O") }
+
+    private static func degrees(_ value: Double, positive: String, negative: String) -> String {
+        String(format: "%.2f°", abs(value)).replacingOccurrences(of: ".", with: ",") + nbsp + (value < 0 ? negative : positive)
+    }
+
     static func compass(_ degrees: Double) -> String {
         let names = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
         let index = Int((degrees / 45).rounded()) % 8
@@ -69,6 +79,16 @@ struct AtmosFormatter: Sendable {
         let name = Self.weekdays[calendar.component(.weekday, from: noon) - 1]
         let text = short ? String(name.prefix(3)) + "." : name
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    private static let months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+                                 "août", "septembre", "octobre", "novembre", "décembre"]
+
+    /// « jeudi 24 décembre »
+    func longDate(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.weekday, .day, .month], from: date)
+        let day = parts.day == 1 ? "1er" : String(parts.day ?? 1)
+        return "\(Self.weekdays[(parts.weekday ?? 1) - 1]) \(day) \(Self.months[(parts.month ?? 1) - 1])"
     }
 
     /// « à l'instant », « il y a 12 min », « il y a 3 h », « il y a 2 j »

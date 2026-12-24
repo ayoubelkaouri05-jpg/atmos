@@ -10,6 +10,7 @@ struct WeatherCache: Sendable {
         case snapshot = "weather.json"
         case settings = "settings.json"
         case ledger = "alerts.json"
+        case pressure = "pressure.json"
     }
 
     func snapshot() -> WeatherSnapshot? {
@@ -27,6 +28,10 @@ struct WeatherCache: Sendable {
     func settings() -> AtmosSettings { read(.settings) ?? AtmosSettings() }
 
     func save(_ settings: AtmosSettings) throws { try write(settings, to: .settings) }
+
+    func pressure() -> PressureField? { read(.pressure) }
+
+    func save(_ field: PressureField) throws { try write(field, to: .pressure) }
 
     func ledger() -> AlertLedger { read(.ledger) ?? AlertLedger() }
 

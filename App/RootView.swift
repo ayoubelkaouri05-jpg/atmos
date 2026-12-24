@@ -6,32 +6,34 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-        PaletteProvider {
+        PaletteProvider(scene: model.scene) {
             Group {
                 if model.phase == .needsPlace {
                     OnboardingView(isPickingPlace: $isPickingPlace)
                         .transition(.opacity)
                 } else {
+                    // TabView garde l'état de chaque rubrique ; sa barre est remplacée par la nôtre.
                     TabView(selection: $model.tab) {
-                        HomeView(isPickingPlace: $isPickingPlace)
-                            .tabItem { Label("Maintenant", systemImage: "thermometer.medium") }
-                            .tag(AppTab.home)
-                        ForecastView()
-                            .tabItem { Label("Prévisions", systemImage: "calendar") }
-                            .tag(AppTab.forecast)
-                        RadarView()
-                            .tabItem { Label("Radar", systemImage: "map") }
-                            .tag(AppTab.radar)
-                        SettingsView(isPickingPlace: $isPickingPlace)
-                            .tabItem { Label("Réglages", systemImage: "slider.horizontal.3") }
-                            .tag(AppTab.settings)
+                        page(.home) { HomeView(isPickingPlace: $isPickingPlace) }
+                        page(.forecast) { ForecastView() }
+                        page(.radar) { RadarView() }
+                        page(.settings) { SettingsView(isPickingPlace: $isPickingPlace) }
                     }
                 }
             }
             .animation(.easeInOut(duration: 0.4), value: model.phase == .needsPlace)
         }
         .sheet(isPresented: $isPickingPlace) {
-            PaletteProvider { PlacePicker() }
+            PaletteProvider(scene: model.scene) { PlacePicker() }
         }
+    }
+
+    private func page(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
+        content()
+            .toolbar(.hidden, for: .tabBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                ObservatoryNavigation(selection: Binding(get: { model.tab }, set: { model.tab = $0 }))
+            }
+            .tag(tab)
     }
 }

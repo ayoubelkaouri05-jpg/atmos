@@ -8,6 +8,21 @@ enum PreviewData {
 
     static let date = Date(timeIntervalSince1970: 1_798_117_800) // 24 décembre 2026, 14:10 à Paris
 
+    /// Dépression au nord-ouest, anticyclone au sud-est : une situation d'hiver ordinaire.
+    static let chart: IsobarChart = {
+        let rows = PressureGrid.rows, columns = PressureGrid.columns
+        let values = (0..<rows).flatMap { r in
+            (0..<columns).map { c -> Double in
+                let x = -950 + 1900 * Double(c) / Double(columns - 1), y = -1500 + 3000 * Double(r) / Double(rows - 1)
+                let low = 30 * exp(-(pow(x - 330, 2) + pow(y + 180, 2)) / 480_000)
+                let high = 14 * exp(-(pow(x - 760, 2) + pow(y - 900, 2)) / 420_000)
+                return 1015 - low + high + y / 260
+            }
+        }
+        return IsobarTracer.chart(for: PressureField(schema: 1, center: place.coordinate, fetchedAt: date,
+                                                     rows: rows, columns: columns, values: values))
+    }()
+
     static func snapshot(code: Int = 3, isDay: Bool = true, temperature: Double = 7,
                          rainFrom: Int? = 3, city: String = "Paris") -> WeatherSnapshot {
         let midnight = Date(timeIntervalSince1970: 1_798_066_800)
@@ -23,7 +38,8 @@ enum PreviewData {
                 humidity: 82, precipitation: wet ? [0.3, 0.9, 1.6, 0.8, 0.2][offset - rainFrom!] : 0,
                 precipitationProbability: wet ? [45, 70, 85, 60, 40][offset - rainFrom!] : 8,
                 code: WeatherCode(rawValue: wet ? 61 : (offset < 8 ? code : 2)), isDay: day,
-                windSpeed: 16, windDirection: 230, windGusts: 34, uvIndex: day ? 0.6 : 0)
+                windSpeed: 16, windDirection: 230, windGusts: 34, uvIndex: day ? 0.6 : 0,
+                pressure: 1012 - 7 * sin(Double(i - 8) / 30 * .pi))
         }
         let codes = [61, 3, 2, 0, 71, 80, 3, 2]
         let highs = [8.2, 6.4, 5.1, 3.8, 1.9, 5.6, 9.2, 10.1], lows = [2.6, 1.8, -0.4, -2.7, -1.6, 0.8, 4.3, 5.2]
@@ -44,7 +60,7 @@ enum PreviewData {
             current: CurrentWeather(date: date.addingTimeInterval(-600), temperature: temperature,
                                     apparentTemperature: temperature - 4, humidity: 82, precipitation: 0,
                                     code: WeatherCode(rawValue: code), isDay: isDay,
-                                    windSpeed: 16, windDirection: 230, windGusts: 34),
+                                    windSpeed: 16, windDirection: 230, windGusts: 34, pressure: 1008),
             hourly: hours, daily: days, quarterHours: [])
     }
 }

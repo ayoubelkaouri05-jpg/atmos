@@ -61,7 +61,12 @@ struct RadarMap: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         let coordinator = context.coordinator
-        map.overrideUserInterfaceStyle = isDark ? .dark : .light
+        if coordinator.isDark != isDark {
+            coordinator.isDark = isDark
+            map.overrideUserInterfaceStyle = isDark ? .dark : .light
+            map.tintColor = UIColor(red: 0xB7 / 255, green: 0x7F / 255, blue: 0x60 / 255, alpha: 1)
+            coordinator.tint(map)
+        }
         map.showsUserLocation = showsUser
 
         if let center, coordinator.lastRecenter != recenter || coordinator.lastCenter != center {
@@ -72,6 +77,7 @@ struct RadarMap: UIViewRepresentable {
             map.setRegion(MKCoordinateRegion(center: point, latitudinalMeters: 420_000, longitudinalMeters: 420_000),
                           animated: animated)
             coordinator.placeMarker(on: map, at: showsUser ? nil : point)
+            coordinator.drawRange(on: map, around: point)
         }
         coordinator.show(radarFrame, host: host, on: map, service: service)
     }
@@ -85,6 +91,10 @@ struct RadarMap: UIViewRepresentable {
     final class Coordinator: NSObject, MKMapViewDelegate {
         var lastRecenter = -1
         var lastCenter: Coordinate?
+        var isDark: Bool?
+        private var wash: MKPolygon?
+        private var rings: [MKCircle] = []
+        private var ringLabels: [RangeLabel] = []
         private let viewport: RadarViewport
         private var current: RadarTileOverlay?
         private var marker: MKPointAnnotation?
@@ -99,6 +109,60 @@ struct RadarMap: UIViewRepresentable {
             annotation.coordinate = point
             map.addAnnotation(annotation)
             marker = annotation
+        }
+
+        /// Lavis uniforme sous la pluie : la carte s'efface, seules les précipitations gardent leur couleur.
+        func tint(_ map: MKMapView) {
+            if let wash { map.removeOverlay(wash) }
+            let corners = [(84.9, -179.9), (84.9, 0), (84.9, 179.9), (-84.9, 179.9), (-84.9, 0), (-84.9, -179.9)]
+                .map { CLLocationCoordinate2D(latitude: $0.0, longitude: $0.1) }
+            let polygon = MKPolygon(coordinates: corners, count: corners.count)
+            wash = polygon
+            map.insertOverlay(polygon, at: 0, level: .aboveRoads)
+        }
+
+        /// Cercles de distance réels, comme sur un écran de radar météorologique.
+        func drawRange(on map: MKMapView, around point: CLLocationCoordinate2D) {
+            map.removeOverlays(rings)
+            map.removeAnnotations(ringLabels)
+            rings = [50, 100, 200].map { MKCircle(center: point, radius: CLLocationDistance($0) * 1000) }
+            ringLabels = [100, 200].map { kilometers in
+                let label = RangeLabel()
+                label.coordinate = CLLocationCoordinate2D(latitude: point.latitude + Double(kilometers) / 111.2, longitude: point.longitude)
+                label.kilometers = kilometers
+                return label
+            }
+            map.addOverlays(rings, level: .aboveLabels)
+            map.addAnnotations(ringLabels)
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if let label = annotation as? RangeLabel {
+                let view = MKAnnotationView(annotation: annotation, reuseIdentifier: nil)
+                let text = UILabel()
+                text.text = "\(label.kilometers) km"
+                text.font = .systemFont(ofSize: 10, weight: .medium)
+                text.textColor = (isDark == false ? UIColor.black : UIColor.white).withAlphaComponent(0.85)
+                text.sizeToFit()
+                text.center = CGPoint(x: 0, y: -8)
+                view.addSubview(text)
+                view.isAccessibilityElement = false
+                view.isUserInteractionEnabled = false
+                return view
+            }
+            guard annotation is MKPointAnnotation else { return nil }
+            let view = MKAnnotationView(annotation: annotation, reuseIdentifier: nil)
+            let copper = UIColor(red: 0xB7 / 255, green: 0x7F / 255, blue: 0x60 / 255, alpha: 1)
+            let ring = UIView(frame: CGRect(x: -8, y: -8, width: 16, height: 16))
+            ring.layer.cornerRadius = 8
+            ring.layer.borderWidth = 1.5
+            ring.layer.borderColor = copper.cgColor
+            let dot = UIView(frame: CGRect(x: 4.5, y: 4.5, width: 7, height: 7))
+            dot.layer.cornerRadius = 3.5
+            dot.backgroundColor = copper
+            ring.addSubview(dot)
+            view.addSubview(ring)
+            return view
         }
 
         /// La nouvelle image est posée avant le retrait de l'ancienne, pour éviter un clignotement.
@@ -121,9 +185,22 @@ struct RadarMap: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let polygon = overlay as? MKPolygon {
+                let renderer = MKPolygonRenderer(polygon: polygon)
+                renderer.fillColor = isDark == false
+                    ? UIColor(red: 0xD5 / 255, green: 0xD0 / 255, blue: 0xC5 / 255, alpha: 0.62)
+                    : UIColor(red: 0x16 / 255, green: 0x22 / 255, blue: 0x2D / 255, alpha: 0.66)
+                return renderer
+            }
+            if let circle = overlay as? MKCircle {
+                let renderer = MKCircleRenderer(circle: circle)
+                renderer.strokeColor = (isDark == false ? UIColor.black : UIColor.white).withAlphaComponent(0.42)
+                renderer.lineWidth = 0.8
+                return renderer
+            }
             guard let tiles = overlay as? MKTileOverlay else { return MKOverlayRenderer(overlay: overlay) }
             let renderer = MKTileOverlayRenderer(tileOverlay: tiles)
-            renderer.alpha = 0.78
+            renderer.alpha = 0.86
             return renderer
         }
 
@@ -131,4 +208,9 @@ struct RadarMap: UIViewRepresentable {
             viewport.update(mapView.visibleMapRect)
         }
     }
+}
+
+/// Étiquette posée sur un cercle de distance.
+final class RangeLabel: MKPointAnnotation {
+    var kilometers = 0
 }

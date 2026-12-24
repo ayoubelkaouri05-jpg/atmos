@@ -41,25 +41,37 @@ struct AtmosProvider: TimelineProvider {
                     refreshed = false // Hors connexion : on garde le dernier instantané, qui porte le nom de sa ville.
                 }
             }
-            completion(Self.timeline(snapshot: snapshot, settings: settings, now: now, refreshed: refreshed))
+            // La carte de pression se garde trois heures : ce n'est le plus souvent qu'une lecture du cache.
+            if settings.widgets.selfRefresh, let place = snapshot?.place {
+                _ = try? await PressureService().field(around: place.coordinate)
+            }
+            completion(Self.timeline(snapshot: snapshot, settings: settings, chart: Self.chart(for: snapshot, at: now),
+                                     now: now, refreshed: refreshed))
         }
     }
 
     static func entry(at date: Date) -> AtmosEntry {
         let cache = WeatherCache()
-        return AtmosEntry(date: date, snapshot: cache.snapshot(), settings: cache.settings())
+        let snapshot = cache.snapshot(), chart = chart(for: snapshot, at: date)
+        return AtmosEntry(date: date, snapshot: snapshot, settings: cache.settings(), chart: chart?.chart, chartDate: chart?.date)
+    }
+
+    private static func chart(for snapshot: WeatherSnapshot?, at date: Date) -> (chart: IsobarChart, date: Date)? {
+        guard let snapshot, let field = WeatherCache().pressure(),
+              field.isUsable(for: snapshot.place.coordinate, at: date) else { return nil }
+        return (IsobarTracer.chart(for: field), field.fetchedAt)
     }
 
     /// Une entrée tout de suite, puis une par heure pleine : même sans réveil, le widget suit la prévision.
     /// iOS décide du moment réel du rafraîchissement ; `.after` n'est qu'une demande.
     static func timeline(snapshot: WeatherSnapshot?, settings: AtmosSettings,
-                         now: Date, refreshed: Bool) -> Timeline<AtmosEntry> {
+                         chart: (chart: IsobarChart, date: Date)?, now: Date, refreshed: Bool) -> Timeline<AtmosEntry> {
         var dates = [now]
         if snapshot != nil {
             let nextHour = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.down) * 3600 + 3600)
             dates += (0..<12).map { nextHour.addingTimeInterval(Double($0) * 3600) }
         }
-        let entries = dates.map { AtmosEntry(date: $0, snapshot: snapshot, settings: settings) }
+        let entries = dates.map { AtmosEntry(date: $0, snapshot: snapshot, settings: settings, chart: chart?.chart, chartDate: chart?.date) }
         let delay: TimeInterval = refreshed ? 60 * 60 : 30 * 60
         return Timeline(entries: entries, policy: .after(now.addingTimeInterval(delay)))
     }
@@ -83,9 +95,9 @@ private struct HomeWidgetEntryView: View {
 
     var body: some View {
         let view = HomeWidgetView(entry: entry, format: format)
-        WidgetTheme(settings: entry.settings) { view }
+        WidgetTheme(settings: entry.settings, scene: view.scene) { view }
             .containerBackground(for: .widget) {
-                WidgetTheme(settings: entry.settings) { WidgetSky(scene: view.scene) }
+                WidgetTheme(settings: entry.settings, scene: view.scene) { WidgetSky(entry: entry, scene: view.scene) }
             }
             .widgetURL(URL(string: format == .small ? "atmos://home" : "atmos://forecast"))
     }

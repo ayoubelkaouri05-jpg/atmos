@@ -1,40 +1,29 @@
 import SwiftUI
 
-/// Reprend la mise en page de l'accueil pendant le chargement.
-struct HomeSkeleton: View {
+/// Pendant le chargement : la page existe déjà, ses lignes attendent leurs mesures.
+struct LoadingPlate: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDim = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            bar(130, 22)
-            bar(96, 12)
+            StationMark()
+            Text("Relevé en cours").font(.reading(.title2))
             Spacer()
-            bar(190, 104)
-            bar(170, 26)
-            bar(230, 16)
-            HStack(spacing: 30) {
-                ForEach(0..<5, id: \.self) { _ in bar(30, 74) }
+            ForEach([0.72, 0.5, 0.86] as [CGFloat], id: \.self) { width in
+                Rectangle().fill(palette.rule).frame(height: 1).scaleEffect(x: width, anchor: .leading)
             }
-            .padding(.top, 34)
         }
-        .padding(24)
-        .padding(.bottom, 40)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .opacity(isDim ? 0.45 : 1)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .opacity(isDim ? 0.5 : 1)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { isDim = true }
+            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { isDim = true }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Chargement de la météo")
-    }
-
-    private func bar(_ width: CGFloat, _ height: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: min(height / 2, 12), style: .continuous)
-            .fill(palette.soft.opacity(0.16))
-            .frame(width: width, height: height)
     }
 }
 
@@ -44,23 +33,24 @@ struct FailureView: View {
     let error: AtmosError
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: error == .offline ? "wifi.slash" : "cloud")
-                .font(.title)
-                .foregroundStyle(palette.soft)
-            Text(error == .offline ? "Hors connexion" : "Météo indisponible")
-                .font(.title.weight(.medium))
+        VStack(alignment: .leading, spacing: 14) {
+            Spacer()
+            Text(error == .offline ? "Hors connexion" : "Aucun relevé")
+                .font(.reading(.largeTitle))
             Text(message)
+                .font(.reading(.body))
                 .foregroundStyle(palette.soft)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, 40)
             Button { Task { await model.refresh(force: true) } } label: {
-                Text(model.isRefreshing ? "Nouvel essai…" : "Réessayer").frame(minWidth: 120)
+                Text(model.isRefreshing ? "Nouvel essai…" : "Réessayer")
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(InkButtonStyle())
             .disabled(model.isRefreshing)
-            .padding(.top, 10)
+            .padding(.top, 8)
         }
         .padding(28)
+        .padding(.bottom, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
@@ -71,51 +61,63 @@ struct FailureView: View {
     }
 }
 
-struct PrimaryButtonStyle: ButtonStyle {
+/// Action principale : un aplat d'encre, angles vifs.
+struct InkButtonStyle: ButtonStyle {
     @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(palette.background)
-            .padding(.horizontal, 22)
-            .frame(minHeight: 50)
-            .background(palette.ink, in: Capsule())
+            .font(.reading(.body, weight: .semibold))
+            .foregroundStyle(palette.field)
+            .padding(.horizontal, 24)
+            .frame(minHeight: 52)
+            .background(palette.ink)
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.4)
     }
 }
 
-struct SecondaryButtonStyle: ButtonStyle {
+/// Action secondaire : du texte souligné, comme un renvoi de page.
+struct ReferenceButtonStyle: ButtonStyle {
     @Environment(\.palette) private var palette
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.medium))
-            .padding(.horizontal, 22)
-            .frame(minHeight: 50)
-            .overlay(Capsule().strokeBorder(palette.soft.opacity(0.5), lineWidth: 1))
-            .contentShape(Capsule())
+            .font(.reading(.body))
+            .underline(true, color: palette.mark)
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 
 struct Attribution: View {
-    @Environment(\.palette) private var palette
     let text: String
     let url: String
 
     var body: some View {
         if let url = URL(string: url) {
-            Link(destination: url) {
-                HStack(spacing: 4) {
-                    Text(text)
-                    Image(systemName: "arrow.up.right").imageScale(.small)
-                }
-                .font(.footnote)
-                .foregroundStyle(palette.soft)
-                .frame(minHeight: 32)
-            }
+            Link(destination: url) { Annotation(text).frame(minHeight: 44, alignment: .leading) }
         }
+    }
+}
+
+/// Âge des données, et problème éventuel.
+struct FreshnessLine: View {
+    @Environment(AppModel.self) private var model
+    let snapshot: WeatherSnapshot
+    let date: Date
+
+    var body: some View {
+        Annotation(text).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var text: String {
+        let age = AtmosFormatter.age(snapshot.age(at: date))
+        if let notice = model.notice {
+            return notice == .offline ? "Hors connexion, relevé reçu \(age)" : (notice.errorDescription ?? "")
+        }
+        return model.isRefreshing ? "Actualisation…" : "Relevé reçu \(age)"
     }
 }

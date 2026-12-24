@@ -10,29 +10,53 @@ extension Color {
     }
 }
 
-/// Couleurs ATMOS. Une seule source pour l'app, les widgets et l'écran verrouillé.
+/// Couleurs de l'Observatoire. Une seule source pour l'app, les widgets et l'écran verrouillé.
+///
+/// Le cuivre est rare : il ne marque que « ici » et « maintenant ».
 struct AtmosPalette: Equatable, Sendable {
+    static let deepInk: UInt32 = 0x111923
+    static let petroleum: UInt32 = 0x253746
+    static let slate: UInt32 = 0x607785
+    static let mist: UInt32 = 0xB4B9B7
+    static let paper: UInt32 = 0xD5D0C5
+    static let copper: UInt32 = 0xB77F60
+
     let isDark: Bool
-    /// Sur un ciel, l'argent et l'accent sont renforcés : contraste mesuré d'au moins 4,5:1 sur les 18 images.
+    /// Le fond des pages prend une nuance du temps qu'il fait.
+    var scene: SkyScene?
+    /// Sur un ciel, les textes sont renforcés.
     var isOnSky = false
 
-    var onSky: AtmosPalette { AtmosPalette(isDark: isDark, isOnSky: true) }
+    var onSky: AtmosPalette { AtmosPalette(isDark: isDark, scene: scene, isOnSky: true) }
 
-    static let black: UInt32 = 0x080A0D
-    static let graphite: UInt32 = 0x15191F
-    static let silver: UInt32 = 0xAEB6C2
-    static let white: UInt32 = 0xF4F6F8
-    static let storm: UInt32 = 0x687E98
+    /// Fond de page.
+    var field: Color {
+        guard let scene else { return Color(hex: isDark ? Self.deepInk : Self.paper) }
+        switch scene {
+        case .clearDay: return Color(hex: isDark ? 0x15202B : 0xDAD4C7)
+        case .clearNight: return Color(hex: isDark ? 0x0E151E : 0xCBCBC5)
+        case .partlyDay: return Color(hex: isDark ? 0x131D27 : 0xD6D1C6)
+        case .partlyNight: return Color(hex: isDark ? 0x101821 : 0xCDCCC5)
+        case .cloudy: return Color(hex: isDark ? 0x151D25 : 0xD0CDC4)
+        case .fog: return Color(hex: isDark ? 0x192127 : 0xD2D0C9)
+        case .rain: return Color(hex: isDark ? 0x111B25 : 0xC9CAC5)
+        case .snow: return Color(hex: isDark ? 0x17212A : 0xDBD9D3)
+        case .storm: return Color(hex: isDark ? 0x0D141C : 0xC4C5C0)
+        }
+    }
 
-    var background: Color { Color(hex: isDark ? Self.black : Self.white) }
-    var surface: Color { isDark ? Color(hex: Self.graphite) : Color(hex: 0xFFFFFF) }
     /// Texte principal.
-    var ink: Color { Color(hex: isDark ? Self.white : Self.black) }
-    /// Texte secondaire : argent sur sombre, graphite éclairci sur clair (contraste supérieur à 4,5:1).
-    var soft: Color { isDark ? Color(hex: isOnSky ? 0xC6CDD7 : Self.silver) : Color(hex: 0x3A4553) }
-    /// Accent bleu orage, éclairci sur fond sombre et assombri sur fond clair pour rester lisible.
-    var accent: Color { Color(hex: isDark ? (isOnSky ? 0xB4C7DC : 0x9DB1C8) : 0x3B5069) }
-    var hairline: Color { isDark ? Color(hex: Self.silver, opacity: 0.20) : Color(hex: Self.graphite, opacity: 0.16) }
+    var ink: Color { Color(hex: isDark ? (isOnSky ? 0xEAE5DB : Self.paper) : Self.deepInk) }
+    /// Texte secondaire et annotations.
+    var soft: Color { Color(hex: isDark ? (isOnSky ? 0xCBD0CD : Self.mist) : Self.petroleum) }
+    /// Repère cuivre, pour les marques graphiques.
+    var mark: Color { Color(hex: isDark && isOnSky ? 0xCE9170 : Self.copper) }
+    /// Cuivre lisible en petit texte.
+    var markText: Color { Color(hex: isDark ? (isOnSky ? 0xE3B498 : 0xCB9576) : 0x74432A) }
+    /// Tracés fins : filets, graduations.
+    var rule: Color { isDark ? Color(hex: Self.mist, opacity: 0.30) : Color(hex: Self.petroleum, opacity: 0.34) }
+    /// Pluie gravée.
+    var rain: Color { Color(hex: isDark ? 0x9FB4BF : 0x3F5A6B) }
 
     var suffix: String { isDark ? "dark" : "light" }
 }
@@ -48,73 +72,40 @@ extension EnvironmentValues {
     }
 }
 
-/// Injecte la palette correspondant à l'apparence en cours.
+/// Injecte la palette correspondant à l'apparence et au temps en cours.
 struct PaletteProvider<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    var scene: SkyScene?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let palette = AtmosPalette(isDark: colorScheme == .dark)
+        let palette = AtmosPalette(isDark: colorScheme == .dark, scene: scene)
         content()
             .environment(\.palette, palette)
-            .tint(palette.accent)
+            .tint(palette.markText)
             .foregroundStyle(palette.ink)
     }
 }
 
-/// Grands chiffres en SF Pro Display, qui suivent la taille de texte du système.
-struct FigureStyle: ViewModifier {
-    @ScaledMetric private var scaled: CGFloat
-    private let size: CGFloat
-    private let limit: CGFloat
-    private let weight: Font.Weight
-
-    init(size: CGFloat, limit: CGFloat, weight: Font.Weight) {
-        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
-        self.size = size
-        self.limit = limit
-        self.weight = weight
-    }
-
-    func body(content: Content) -> some View {
-        let value = min(max(scaled, size * 0.9), limit)
-        content
-            .font(.system(size: value, weight: weight))
-            .tracking(-value * 0.035)
-            .monospacedDigit()
-    }
-}
-
-extension View {
-    func figure(_ size: CGFloat, limit: CGFloat? = nil, weight: Font.Weight = .thin) -> some View {
-        modifier(FigureStyle(size: size, limit: limit ?? size * 1.3, weight: weight))
-    }
-}
-
-/// Voile de lisibilité, de la couleur du fond, posé entre le ciel et le texte.
+/// Voile de lisibilité, de la couleur du fond, entre le ciel et le texte.
 struct LegibilityVeil: View {
     enum Surface { case screen, widget }
     @Environment(\.palette) private var palette
     let surface: Surface
 
     var body: some View {
-        LinearGradient(stops: stops.map { .init(color: palette.background.opacity($0.1), location: $0.0) },
+        LinearGradient(stops: stops.map { .init(color: base.opacity($0.1), location: $0.0) },
                        startPoint: .top, endPoint: .bottom)
     }
 
+    private var base: Color { Color(hex: palette.isDark ? 0x0C131B : AtmosPalette.paper) }
+
     private var stops: [(CGFloat, Double)] {
         switch (surface, palette.isDark) {
-        case (.screen, true): return [(0, 0.10), (0.25, 0.14), (0.5, 0.46), (1, 0.66)]
-        case (.screen, false): return [(0, 0.25), (0.3, 0.30), (0.5, 0.45), (1, 0.60)]
-        case (.widget, true): return [(0, 0.16), (0.4, 0.20), (1, 0.46)]
-        case (.widget, false): return [(0, 0.35), (1, 0.50)]
+        case (.screen, true): return [(0, 0.30), (0.18, 0.12), (0.36, 0.14), (0.58, 0.46), (1, 0.72)]
+        case (.screen, false): return [(0, 0.20), (0.3, 0.18), (0.55, 0.42), (1, 0.70)]
+        case (.widget, true): return [(0, 0.26), (0.45, 0.24), (1, 0.52)]
+        case (.widget, false): return [(0, 0.24), (1, 0.44)]
         }
-    }
-}
-
-struct Hairline: View {
-    @Environment(\.palette) private var palette
-    var body: some View {
-        Rectangle().fill(palette.hairline).frame(height: 0.5).accessibilityHidden(true)
     }
 }

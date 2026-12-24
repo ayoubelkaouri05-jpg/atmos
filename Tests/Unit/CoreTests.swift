@@ -324,3 +324,86 @@ final class RadarTests: XCTestCase {
         delay = await throttle.reserve(at: start.addingTimeInterval(61)); XCTAssertEqual(delay, 0)
     }
 }
+
+final class PressureTests: XCTestCase {
+    /// Anticyclone circulaire centré sur le lieu.
+    static func field(_ value: (Double, Double) -> Double = { x, y in 1030 - (x * x + y * y) / 60_000 },
+                      at date: Date = Fixtures.now()) -> PressureField {
+        let rows = PressureGrid.rows, columns = PressureGrid.columns
+        let values = (0..<rows).flatMap { r in
+            (0..<columns).map { c -> Double in
+                let x = -PressureGrid.halfWidth + 2 * PressureGrid.halfWidth * Double(c) / Double(columns - 1)
+                let y = -PressureGrid.halfHeight + 2 * PressureGrid.halfHeight * Double(r) / Double(rows - 1)
+                return value(x, y)
+            }
+        }
+        return PressureField(schema: 1, center: Fixtures.place.coordinate, fetchedAt: date, rows: rows, columns: columns, values: values)
+    }
+
+    func testIsobarsFollowTheField() {
+        let chart = IsobarTracer.chart(for: Self.field())
+        XCTAssertEqual(chart.interval, 4)
+        // À 1 026 hPa près, la ligne 1 024 est un cercle de rayon sqrt(6 × 60 000) = 600 km.
+        let line = chart.isobars.first { $0.level == 1024 && $0.isClosed }
+        XCTAssertNotNil(line)
+        for p in line?.points ?? [] {
+            XCTAssertEqual((p.x * p.x + p.y * p.y).squareRoot(), 600, accuracy: 25)
+        }
+        XCTAssertEqual(chart.centers.count, 1)
+        XCTAssertEqual(chart.centers.first?.isHigh, true)
+        XCTAssertEqual(chart.centers.first?.value, 1030)
+    }
+
+    func testFlatAndSlopingFields() {
+        XCTAssertTrue(IsobarTracer.chart(for: Self.field { _, _ in 1013.4 }).isobars.isEmpty)
+        let slope = IsobarTracer.chart(for: Self.field { x, _ in 1000.5 + (x + 950) / 95 })
+        XCTAssertEqual(slope.isobars.map(\.level), [1004, 1008, 1012, 1016, 1020])
+        XCTAssertTrue(slope.centers.isEmpty)
+    }
+
+    func testGridCoversThePlace() {
+        let points = PressureGrid.coordinates(around: Fixtures.place.coordinate)
+        XCTAssertEqual(points.count, 63)
+        XCTAssertGreaterThan(points[0].latitude, points[62].latitude)
+        XCTAssertLessThan(points[0].longitude, points[62].longitude)
+        XCTAssertEqual(points[31].latitude, Fixtures.place.coordinate.latitude, accuracy: 0.02)
+        XCTAssertTrue(PressureGrid.coordinates(around: Coordinate(latitude: 80, longitude: 179)).allSatisfy(\.isValid))
+        XCTAssertLessThan(PressureService.url(around: Fixtures.place.coordinate).absoluteString.count, 1500)
+    }
+
+    func testServiceCachesForThreeHours() async throws {
+        let body = "[" + Array(repeating: #"{"latitude":48,"current":{"time":"2026-12-24T14:00","interval":900,"pressure_msl":1012.5}}"#, count: 63).joined(separator: ",") + "]"
+        let client = StubClient { _ in (Data(body.utf8), 200) }
+        let service = PressureService(client: client, cache: WeatherCache(directory: temporaryDirectory()))
+        _ = try await service.field(around: Fixtures.place.coordinate, now: Fixtures.now())
+        _ = try await service.field(around: Fixtures.place.coordinate, now: Fixtures.now(hour: 16))
+        var calls = await client.log.urls.count
+        XCTAssertEqual(calls, 1)
+        _ = try await service.field(around: Fixtures.place.coordinate, now: Fixtures.now(hour: 18))
+        calls = await client.log.urls.count
+        XCTAssertEqual(calls, 2)
+    }
+
+    func testIncompleteGridIsRejected() async {
+        let client = StubClient { _ in (Data(#"[{"current":{"pressure_msl":1012.5}}]"#.utf8), 200) }
+        let service = PressureService(client: client, cache: WeatherCache(directory: temporaryDirectory()))
+        do {
+            _ = try await service.field(around: Fixtures.place.coordinate)
+            XCTFail("une erreur était attendue")
+        } catch { XCTAssertEqual(error as? AtmosError, .invalidResponse) }
+    }
+
+    func testInstruments() throws {
+        XCTAssertEqual(WindBarb(kilometersPerHour: 120), WindBarb(kilometersPerHour: 65 * 1.852))
+        let barb = WindBarb(kilometersPerHour: 65 * 1.852)
+        XCTAssertEqual([barb.pennants, barb.feathers, barb.halfFeathers], [1, 1, 1])
+        XCTAssertTrue(WindBarb(kilometersPerHour: 3).isCalm)
+        XCTAssertEqual(try Fixtures.snapshot().pressureTrend(at: Fixtures.now()), .falling)
+        XCTAssertEqual(AtmosFormatter.latitude(48.86), "48,86°\u{202F}N")
+        XCTAssertEqual(AtmosFormatter.longitude(-1.5), "1,50°\u{202F}O")
+        XCTAssertEqual(AtmosFormatter(timeZone: TimeZone(identifier: "Europe/Paris")!).longDate(Fixtures.now()), "jeudi 24 décembre")
+        let noon = Fixtures.now(hour: 12, minute: 0)
+        XCTAssertEqual(SunCourse.progress(at: noon, sunrise: Fixtures.now(hour: 9, minute: 0), sunset: Fixtures.now(hour: 17, minute: 0)) ?? 0, 0.375, accuracy: 0.001)
+        XCTAssertNil(SunCourse.progress(at: Fixtures.now(hour: 20), sunrise: Fixtures.now(hour: 9), sunset: Fixtures.now(hour: 17)))
+    }
+}

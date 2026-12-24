@@ -29,7 +29,7 @@ enum Fixtures {
         object["current"] = [
             "time": Int(now), "interval": 900, "temperature_2m": 6.6, "relative_humidity_2m": 81,
             "apparent_temperature": 3.2, "is_day": 1, "precipitation": currentRain, "weather_code": currentCode,
-            "wind_speed_10m": 14.4, "wind_direction_10m": 230, "wind_gusts_10m": 31.0,
+            "wind_speed_10m": 14.4, "wind_direction_10m": 230, "wind_gusts_10m": 31.0, "pressure_msl": 1016.2,
         ] as [String: Any]
         object["hourly"] = [
             "time": hours.map { Int(midnight) + $0 * 3600 },
@@ -42,6 +42,7 @@ enum Fixtures {
             "wind_speed_10m": hours.map { _ in 12.0 },
             "wind_direction_10m": hours.map { _ in 225 },
             "wind_gusts_10m": hours.map(gusts),
+            "pressure_msl": hours.map { 1016.0 - Double($0) * 0.5 },
             "uv_index": hours.map { $0 == 191 ? NSNull() as Any : 0.4 as Any },
             "is_day": hours.map { (9...16).contains($0 % 24) ? 1 : 0 },
         ] as [String: Any]

@@ -9,97 +9,96 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Binding var isPickingPlace: Bool
-    #if DEBUG
-    @State private var opensWidgets = UserDefaults.standard.bool(forKey: "atmosWidgets")
-    #endif
+    @State private var showsWidgets = false
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack {
-            Form {
-                Section("Apparence") {
-                    Picker("Thème", selection: $model.settings.theme) {
-                        ForEach(ThemePreference.allCases) { Text($0.label).tag($0) }
-                    }
-                    NavigationLink("Widgets") { WidgetSettingsView() }
-                }
-                .listRowBackground(palette.surface)
-
-                Section("Unités") {
-                    Picker("Température", selection: $model.settings.units.temperature) {
-                        ForEach(TemperatureUnit.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker("Vent", selection: $model.settings.units.wind) {
-                        ForEach(WindUnit.allCases) { Text($0.label).tag($0) }
-                    }
-                    Picker("Précipitations", selection: $model.settings.units.precipitation) {
-                        ForEach(PrecipitationUnit.allCases) { Text($0.label).tag($0) }
-                    }
-                }
-                .listRowBackground(palette.surface)
-
-                Section {
-                    Button { isPickingPlace = true } label: {
-                        LabeledContent("Lieu", value: model.settings.manualPlace?.name ?? model.snapshot?.place.name ?? "À choisir")
-                    }
-                    .foregroundStyle(palette.ink)
-                    LabeledContent("Position de l’iPhone", value: locationLabel)
-                    if model.locationStatus == .denied || model.locationStatus == .restricted {
-                        Button("Ouvrir les Réglages d’iOS", action: openSystemSettings)
-                    }
-                } header: {
-                    Text("Lieu")
-                } footer: {
-                    Text("Position lue quand l’app est ouverte ou quand un widget s’actualise, puis arrondie à environ un kilomètre. iOS vous demandera d’autoriser les widgets séparément.")
-                }
-                .listRowBackground(palette.surface)
-
-                Section {
-                    Toggle("Pluie imminente", isOn: Binding(
-                        get: { model.settings.notifications.rainEnabled },
-                        set: { value in update { await model.setNotifications(rain: value) } }))
-                    Toggle("Changement important", isOn: Binding(
-                        get: { model.settings.notifications.changesEnabled },
-                        set: { value in update { await model.setNotifications(changes: value) } }))
-                    Toggle("Silence de 22 h à 7 h", isOn: $model.settings.notifications.quietNight)
-                        .disabled(!model.settings.notifications.anyEnabled)
-                    if notificationStatus == .denied {
-                        Button("Autoriser dans les Réglages d’iOS", action: openSystemSettings)
-                    }
-                } header: {
-                    Text("Notifications")
-                } footer: {
-                    Text(notificationFooter)
-                }
-                .listRowBackground(palette.surface)
-
-                Section {
-                    Link("Prévisions : Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
-                    Link("Radar : RainViewer", destination: URL(string: "https://www.rainviewer.com/")!)
-                    if let snapshot = model.snapshot {
-                        LabeledContent("Dernière actualisation", value: model.formatter.time(snapshot.fetchedAt))
-                    }
-                } header: {
-                    Text("Sources météo")
-                } footer: {
-                    Text("Services gratuits, réservés à un usage personnel et non commercial. ATMOS n’a ni compte, ni publicité, ni suivi. Prévisions indicatives : pour votre sécurité, fiez-vous aux vigilances officielles.")
-                }
-                .listRowBackground(palette.surface)
-
-                Section {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
-                }
-                .listRowBackground(palette.surface)
+        Group {
+            if showsWidgets {
+                WidgetSettingsView { showsWidgets = false }
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                page.transition(.opacity)
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.background)
-            .navigationTitle("Réglages")
-            #if DEBUG
-            .navigationDestination(isPresented: $opensWidgets) { WidgetSettingsView() }
-            #endif
         }
+        .animation(.easeInOut(duration: 0.28), value: showsWidgets)
         .task(id: scenePhase) { notificationStatus = await model.notifications.status() }
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.bool(forKey: "atmosWidgets") { showsWidgets = true } }
+        #endif
+    }
+
+    private var page: some View {
+        @Bindable var model = model
+        return PlatePage(title: "Réglages") {
+            PlateSection(title: "Apparence") {
+                ChoiceRow(title: "Thème", options: ThemePreference.allCases, label: \.label, selection: $model.settings.theme)
+                Button { showsWidgets = true } label: {
+                    PlateRow(title: "Widgets") { Text("Aperçus et options").font(.reading(.callout)).foregroundStyle(palette.soft) }
+                }
+                .buttonStyle(.plain)
+            }
+
+            PlateSection(title: "Unités") {
+                ChoiceRow(title: "Température", options: TemperatureUnit.allCases, label: \.label, selection: $model.settings.units.temperature)
+                ChoiceRow(title: "Vent", options: WindUnit.allCases, label: \.label, selection: $model.settings.units.wind)
+                ChoiceRow(title: "Précipitations", options: PrecipitationUnit.allCases, label: \.label, selection: $model.settings.units.precipitation)
+            }
+
+            PlateSection(title: "Lieu", note: "Position lue quand l’app est ouverte ou quand un widget s’actualise, puis arrondie à environ un kilomètre. iOS vous demandera d’autoriser les widgets séparément.") {
+                Button { isPickingPlace = true } label: {
+                    PlateRow(title: "Station affichée") {
+                        Text(model.settings.manualPlace?.name ?? model.snapshot?.place.name ?? "À choisir")
+                            .font(.reading(.callout)).underline(true, color: palette.mark)
+                    }
+                }
+                .buttonStyle(.plain)
+                PlateRow(title: "Position de l’iPhone") {
+                    Text(locationLabel).font(.reading(.callout)).foregroundStyle(palette.soft)
+                }
+                if model.locationStatus == .denied || model.locationStatus == .restricted { systemSettingsButton }
+            }
+
+            PlateSection(title: "Notifications", note: notificationNote) {
+                SwitchRow(title: "Pluie imminente", isOn: Binding(
+                    get: { model.settings.notifications.rainEnabled },
+                    set: { value in update { await model.setNotifications(rain: value) } }))
+                SwitchRow(title: "Changement important", isOn: Binding(
+                    get: { model.settings.notifications.changesEnabled },
+                    set: { value in update { await model.setNotifications(changes: value) } }))
+                SwitchRow(title: "Silence de 22 h à 7 h", isOn: $model.settings.notifications.quietNight)
+                    .disabled(!model.settings.notifications.anyEnabled)
+                    .opacity(model.settings.notifications.anyEnabled ? 1 : 0.5)
+                if notificationStatus == .denied { systemSettingsButton }
+            }
+
+            PlateSection(title: "Sources", note: "Services gratuits, réservés à un usage personnel et non commercial. ATMOS n’a ni compte, ni publicité, ni suivi. Prévisions indicatives : pour votre sécurité, fiez-vous aux vigilances officielles.") {
+                Link(destination: URL(string: "https://open-meteo.com/")!) {
+                    PlateRow(title: "Prévisions et pression") { Text("Open-Meteo, CC BY 4.0").font(.reading(.callout)).foregroundStyle(palette.soft) }
+                }
+                Link(destination: URL(string: "https://www.rainviewer.com/")!) {
+                    PlateRow(title: "Radar") { Text("RainViewer").font(.reading(.callout)).foregroundStyle(palette.soft) }
+                }
+                if let snapshot = model.snapshot {
+                    PlateRow(title: "Dernier relevé") {
+                        Text(model.formatter.time(snapshot.fetchedAt)).font(.reading(.callout)).foregroundStyle(palette.soft)
+                    }
+                }
+                PlateRow(title: "Version") {
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                        .font(.reading(.callout)).foregroundStyle(palette.soft)
+                }
+            }
+            .foregroundStyle(palette.ink)
+        }
+    }
+
+    private var systemSettingsButton: some View {
+        Button("Ouvrir les Réglages d’iOS") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .buttonStyle(ReferenceButtonStyle())
+        .padding(.vertical, 4)
     }
 
     private func update(_ change: @escaping () async -> Bool) {
@@ -107,10 +106,6 @@ struct SettingsView: View {
             _ = await change()
             notificationStatus = await model.notifications.status()
         }
-    }
-
-    private func openSystemSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 
     private var locationLabel: String {
@@ -121,7 +116,7 @@ struct SettingsView: View {
         }
     }
 
-    private var notificationFooter: String {
+    private var notificationNote: String {
         var text = "iOS décide quand ATMOS peut vérifier la météo en arrière-plan : une alerte peut arriver tard ou ne pas partir."
         if model.settings.notifications.rainEnabled, let place = model.snapshot?.place,
            !AlertEngine.hasNativeQuarterHours(place.coordinate) {
@@ -135,65 +130,48 @@ struct SettingsView: View {
 struct WidgetSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
+    let back: () -> Void
 
     var body: some View {
         @Bindable var model = model
-        Form {
-            Section {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 16) {
-                        preview(.small, width: 158, height: 158)
-                        preview(.medium, width: 338, height: 158)
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .scrollIndicators(.hidden)
+        PlatePage(title: "Widgets", back: back) {
+            VStack(alignment: .leading, spacing: 18) {
                 preview(.large, width: 338, height: 354)
-                    .frame(maxWidth: .infinity)
+                preview(.medium, width: 338, height: 158)
+                preview(.small, width: 158, height: 158)
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+            .padding(.top, 24)
 
-            Section {
-                Picker("Thème des widgets", selection: $model.settings.widgets.theme) {
-                    ForEach(WidgetThemePreference.allCases) { Text($0.label).tag($0) }
-                }
-                Toggle("Actualisation autonome", isOn: $model.settings.widgets.selfRefresh)
-            } footer: {
-                Text("Quand ses données ont plus de 40 minutes, un widget peut les actualiser une fois sans ouvrir l’app. Il suit aussi votre position si vous l’autorisez. iOS fixe le rythme réel, souvent entre 15 et 60 minutes.")
-            }
-            .listRowBackground(palette.surface)
-
-            Section("Ajouter un widget") {
-                Text("Écran d’accueil : appuyez longuement sur le fond, touchez Modifier, Ajouter un widget, puis cherchez ATMOS.")
-                Text("Écran verrouillé : appuyez longuement dessus, touchez Personnaliser, puis la zone des widgets.")
-            }
-            .font(.subheadline)
-            .listRowBackground(palette.surface)
-
-            Section {
-                LabeledContent("Liaison avec l’app", value: SharedContainer.isShared ? "Active" : "Absente")
-            } footer: {
-                if !SharedContainer.isShared {
-                    Text("L’outil d’installation n’a pas conservé l’App Group d’ATMOS. Les widgets ne peuvent pas lire la météo de l’app : réinstallez-la avec les App Groups activés.")
+            PlateSection(title: "Options", note: "Quand ses données ont plus de 40 minutes, un widget peut les actualiser une fois sans ouvrir l’app. Il suit aussi votre position si vous l’autorisez. iOS fixe le rythme réel, souvent entre 15 et 60 minutes.") {
+                ChoiceRow(title: "Thème", options: WidgetThemePreference.allCases, label: \.label, selection: $model.settings.widgets.theme)
+                SwitchRow(title: "Actualisation autonome", isOn: $model.settings.widgets.selfRefresh)
+                PlateRow(title: "Liaison avec l’app") {
+                    Text(SharedContainer.isShared ? "Active" : "Absente").font(.reading(.callout)).foregroundStyle(palette.soft)
                 }
             }
-            .listRowBackground(palette.surface)
+            if !SharedContainer.isShared {
+                Text("L’outil d’installation n’a pas conservé l’App Group d’ATMOS. Les widgets ne peuvent pas lire la météo de l’app : réinstallez-la avec les App Groups activés.")
+                    .font(.reading(.footnote)).foregroundStyle(palette.markText).padding(.top, 8)
+            }
+
+            PlateSection(title: "Les ajouter") {
+                Text("Écran d’accueil : appuyez longuement sur le fond, touchez Modifier, Ajouter un widget, puis cherchez ATMOS.\n\nÉcran verrouillé : appuyez longuement dessus, touchez Personnaliser, puis la zone des widgets.")
+                    .font(.reading(.body))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 16)
+            }
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.background)
-        .navigationTitle("Widgets")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func preview(_ format: HomeWidgetFormat, width: CGFloat, height: CGFloat) -> some View {
-        let entry = AtmosEntry(date: Date(), snapshot: model.snapshot, settings: model.settings)
+        let entry = AtmosEntry(date: Date(), snapshot: model.snapshot, settings: model.settings, chart: model.isobars, chartDate: Date())
         let view = HomeWidgetView(entry: entry, format: format)
-        return WidgetTheme(settings: model.settings) {
+        return WidgetTheme(settings: model.settings, scene: view.scene) {
             view
                 .frame(width: width, height: height)
-                .background { WidgetSky(scene: view.scene) }
+                .background { WidgetSky(entry: entry, scene: view.scene) }
+                // Même découpe que celle qu'iOS applique à l'écran d'accueil.
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
     }

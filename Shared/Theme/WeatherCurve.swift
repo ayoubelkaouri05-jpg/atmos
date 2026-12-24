@@ -2,15 +2,17 @@ import SwiftUI
 
 /// Interpolation cubique monotone : la courbe passe par chaque valeur, sans dépassement inventé.
 enum CurveMath {
-    static func points(_ values: [Double], in rect: CGRect) -> [CGPoint] {
-        guard let low = values.min(), let high = values.max(), !values.isEmpty else { return [] }
-        // Une amplitude minimale évite de dramatiser une variation d'un demi-degré.
-        let span = max(high - low, 3)
-        let middle = (high + low) / 2
+    /// Place des valeurs entre 0 et 1. Une amplitude minimale évite de dramatiser un demi-degré.
+    static func normalized(_ values: [Double], minimumSpan: Double = 4) -> [CGFloat] {
+        guard let low = values.min(), let high = values.max() else { return [] }
+        let span = max(high - low, minimumSpan), start = (high + low) / 2 - span / 2
+        return values.map { CGFloat(($0 - start) / span) }
+    }
+
+    static func points(_ values: [Double], in rect: CGRect, minimumSpan: Double = 4) -> [CGPoint] {
         let step = values.count > 1 ? rect.width / CGFloat(values.count - 1) : 0
-        return values.enumerated().map { index, value in
-            let ratio = (value - (middle - span / 2)) / span
-            return CGPoint(x: rect.minX + CGFloat(index) * step, y: rect.maxY - CGFloat(ratio) * rect.height)
+        return normalized(values, minimumSpan: minimumSpan).enumerated().map { index, ratio in
+            CGPoint(x: rect.minX + CGFloat(index) * step, y: rect.maxY - ratio * rect.height)
         }
     }
 
@@ -18,7 +20,28 @@ enum CurveMath {
         var path = Path()
         guard let first = p.first else { return path }
         path.move(to: first)
-        guard p.count > 1 else { return path }
+        append(p, to: &path)
+        return path
+    }
+
+    /// Courbe parcourue de haut en bas : même calcul, axes échangés.
+    static func verticalPath(_ p: [CGPoint]) -> Path {
+        path(p.map { CGPoint(x: $0.y, y: $0.x) })
+            .applying(CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0))
+    }
+
+    /// Bande comprise entre deux courbes.
+    static func band(_ upper: [CGPoint], _ lower: [CGPoint]) -> Path {
+        var path = path(upper)
+        guard let last = lower.last else { return path }
+        path.addLine(to: last)
+        append(lower.reversed(), to: &path)
+        path.closeSubpath()
+        return path
+    }
+
+    private static func append(_ p: [CGPoint], to path: inout Path) {
+        guard p.count > 1 else { return }
         let n = p.count
         var slopes = [CGFloat](repeating: 0, count: n - 1)
         for i in 0..<(n - 1) {
@@ -40,36 +63,5 @@ enum CurveMath {
                           control1: CGPoint(x: p[i].x + third, y: p[i].y + tangents[i] * third),
                           control2: CGPoint(x: p[i + 1].x - third, y: p[i + 1].y - tangents[i + 1] * third))
         }
-        return path
-    }
-}
-
-struct WeatherCurve: Shape {
-    let values: [Double]
-    func path(in rect: CGRect) -> Path { CurveMath.path(CurveMath.points(values, in: rect)) }
-}
-
-/// Barre d'amplitude d'une journée, replacée dans l'amplitude de la semaine.
-struct TemperatureRangeBar: View {
-    @Environment(\.palette) private var palette
-    let low: Double
-    let high: Double
-    let weekLow: Double
-    let weekHigh: Double
-
-    var body: some View {
-        GeometryReader { proxy in
-            let span = max(weekHigh - weekLow, 1)
-            let start = CGFloat((low - weekLow) / span) * proxy.size.width
-            let width = max(CGFloat((high - low) / span) * proxy.size.width, 4)
-            ZStack(alignment: .leading) {
-                Capsule().fill(palette.hairline)
-                Capsule().fill(palette.soft)
-                    .frame(width: width)
-                    .offset(x: min(start, proxy.size.width - width))
-            }
-        }
-        .frame(height: 2.5)
-        .accessibilityHidden(true)
     }
 }

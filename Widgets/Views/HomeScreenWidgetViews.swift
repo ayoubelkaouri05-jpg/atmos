@@ -14,15 +14,14 @@ struct HomeWidgetView: View {
             if let snapshot = entry.snapshot, let now = entry.now {
                 let line = WeatherLine(entry: entry, now: now)
                 switch format {
-                case .small: SmallWeather(entry: entry, snapshot: snapshot, line: line)
-                case .medium: MediumWeather(entry: entry, snapshot: snapshot, line: line)
-                case .large: LargeWeather(entry: entry, snapshot: snapshot, line: line)
+                case .small: SmallPlate(entry: entry, snapshot: snapshot, line: line)
+                case .medium: MediumPlate(entry: entry, snapshot: snapshot, line: line)
+                case .large: LargePlate(entry: entry, snapshot: snapshot, line: line)
                 }
             } else {
-                WidgetNotice(entry: entry)
+                EmptyPlate(entry: entry)
             }
         }
-        .padding(format == .large ? 18 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
@@ -30,46 +29,58 @@ struct HomeWidgetView: View {
     var scene: SkyScene { entry.now.map { $0.code.scene(isDay: $0.isDay) } ?? .cloudy }
 }
 
+/// Repère et nom du lieu, à l'endroit exact d'où partent les isobares.
+private struct StationTitle: View {
+    @Environment(\.palette) private var palette
+    let entry: AtmosEntry
+    let name: String
+    var detail: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 7) {
+            StationMark(size: 11)
+                .padding(.leading, WidgetStation.mark.x - 5.5)
+                .padding(.top, WidgetStation.mark.y - 5.5)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .font(.reading(.subheadline, weight: .semibold))
+                    .minimumScaleFactor(0.75)
+                if let line = entry.staleTime ?? detail {
+                    Text(line).font(.reading(.caption)).foregroundStyle(palette.soft).minimumScaleFactor(0.8)
+                }
+            }
+            .lineLimit(1)
+            .padding(.top, WidgetStation.mark.y - 10)
+        }
+    }
+}
+
 /// État sans données : il dit quoi faire, sans afficher de faux chiffres.
-private struct WidgetNotice: View {
+private struct EmptyPlate: View {
     @Environment(\.palette) private var palette
     let entry: AtmosEntry
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("ATMOS").font(.caption.weight(.medium)).foregroundStyle(palette.soft)
+            StationTitle(entry: AtmosEntry(date: entry.date, snapshot: nil, settings: entry.settings), name: "Atmos")
             Spacer(minLength: 0)
-            Text(entry.snapshot == nil ? "Pas encore de météo" : "Prévisions expirées")
-                .font(.headline)
-            Text(SharedContainer.isShared
-                 ? "Ouvrez l’app pour la charger."
-                 : "L’app n’est pas reliée aux widgets. Voir Réglages, Widgets.")
-                .font(.caption)
-                .foregroundStyle(palette.soft)
+            Group {
+                Text(entry.snapshot == nil ? "Aucun relevé" : "Relevé expiré").font(.reading(.title3))
+                Text(SharedContainer.isShared
+                     ? "Ouvrez l’app pour le recevoir."
+                     : "App non reliée : voir Réglages, Widgets.")
+                    .font(.reading(.caption))
+                    .foregroundStyle(palette.soft)
+            }
+            .padding(.horizontal, 17)
         }
+        .padding(.bottom, 16)
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct PlaceHeader: View {
-    @Environment(\.palette) private var palette
-    let entry: AtmosEntry
-    let snapshot: WeatherSnapshot
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text(snapshot.place.name)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if let stale = entry.staleTime {
-                Text(stale).font(.caption2).foregroundStyle(palette.soft).lineLimit(1)
-            }
-        }
-    }
-}
-
-private struct SmallWeather: View {
+/// Petit : un chiffre qui occupe la plaque, débordant vers la droite.
+private struct SmallPlate: View {
     @Environment(\.palette) private var palette
     let entry: AtmosEntry
     let snapshot: WeatherSnapshot
@@ -77,79 +88,66 @@ private struct SmallWeather: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                PlaceHeader(entry: entry, snapshot: snapshot)
-                Spacer(minLength: 6)
-                Image(systemName: line.now.code.symbol(isDay: line.now.isDay))
-                    .font(.subheadline)
-                    .foregroundStyle(palette.soft)
-                    .widgetAccentable()
-            }
+            StationTitle(entry: entry, name: snapshot.place.name)
+                .padding(.trailing, 12)
             Spacer(minLength: 0)
-            Text(line.temperature)
-                .figure(64, limit: 68)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.leading, -3)
+            TemperatureFigure(text: line.temperature, size: 98, limit: 100)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 10)
+                .padding(.leading, 12)
                 .widgetAccentable()
-            Text(line.now.code.shortLabel(isDay: line.now.isDay))
-                .font(.footnote.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if let apparent = line.apparent {
-                Text(apparent)
-                    .font(.caption)
-                    .foregroundStyle(palette.soft)
-                    .lineLimit(1)
-                    .padding(.top, 1)
+            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(line.condition).font(.reading(.footnote, weight: .semibold)).minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                if let apparent = line.now.apparentTemperature {
+                    // Entre parenthèses : le ressenti, comme une note en marge.
+                    Text("(\(entry.formatter.temperature(apparent)))").font(.reading(.footnote)).foregroundStyle(palette.soft)
+                }
             }
+            .lineLimit(1)
+            .padding(.horizontal, 17)
+            .padding(.bottom, 15)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.spoken)
     }
 }
 
-private struct MediumWeather: View {
+/// Moyen : le chiffre à gauche, le tracé des prochaines heures traverse le reste de la plaque.
+private struct MediumPlate: View {
     @Environment(\.palette) private var palette
     let entry: AtmosEntry
     let snapshot: WeatherSnapshot
     let line: WeatherLine
 
     var body: some View {
-        let hours = Array(snapshot.hours(from: entry.date, count: 6).dropFirst())
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                PlaceHeader(entry: entry, snapshot: snapshot).layoutPriority(1)
+            HStack(alignment: .top, spacing: 8) {
+                StationTitle(entry: entry, name: snapshot.place.name).layoutPriority(1)
                 Spacer(minLength: 0)
                 Text(line.rainLine)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(palette.accent)
+                    .font(.reading(.footnote)).italic()
+                    .foregroundStyle(palette.soft)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
+                    .padding(.top, WidgetStation.mark.y - 9)
+                    .padding(.trailing, 18)
             }
             Spacer(minLength: 0)
-            HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(line.temperature)
-                        .figure(60, limit: 64)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.leading, -3)
-                        .widgetAccentable()
-                    Text(line.now.code.shortLabel(isDay: line.now.isDay))
-                        .font(.footnote.weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    if let apparent = line.apparent {
-                        Text(apparent).font(.caption).foregroundStyle(palette.soft).lineLimit(1).padding(.top, 1)
-                    }
+            HStack(alignment: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: 9) {
+                    TemperatureFigure(text: line.temperature, size: 82, limit: 84).widgetAccentable()
+                    Text(line.condition).font(.reading(.footnote, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .frame(width: 104, alignment: .leading)
-                HStack(alignment: .bottom, spacing: 0) {
-                    ForEach(hours) { hour in
-                        HourColumn(entry: entry, hour: hour)
-                    }
-                }
+                .frame(width: 112, alignment: .leading)
+                .padding(.leading, 14)
+                .padding(.bottom, 15)
+                HourTrace(hours: snapshot.hours(from: entry.date, count: 10), formatter: entry.formatter,
+                          stride: 3, inset: 14, temperatureSize: 15, hourSize: 10)
+                    .frame(height: 104)
+                    .padding(.bottom, 9)
+                    .widgetAccentable()
             }
         }
         .accessibilityElement(children: .ignore)
@@ -157,177 +155,59 @@ private struct MediumWeather: View {
     }
 }
 
-private struct HourColumn: View {
-    @Environment(\.palette) private var palette
-    let entry: AtmosEntry
-    let hour: HourForecast
-
-    var body: some View {
-        VStack(spacing: 7) {
-            Text(entry.formatter.hour(hour.date))
-                .font(.caption2)
-                .foregroundStyle(palette.soft)
-            Image(systemName: hour.code.symbol(isDay: hour.isDay))
-                .font(.footnote)
-                .frame(height: 18)
-                .widgetAccentable()
-            Text(entry.formatter.temperature(hour.temperature))
-                .font(.callout.weight(.medium))
-                .monospacedDigit()
-            Text(hour.precipitationProbability.map { entry.formatter.percent($0) } ?? "–")
-                .font(.system(size: 10, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle((hour.precipitationProbability ?? 0) >= 40 ? palette.accent : palette.soft)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .padding(.horizontal, 2.5)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-private struct LargeWeather: View {
+/// Grand : la page complète, du ciel à la tendance de la semaine.
+private struct LargePlate: View {
     @Environment(\.palette) private var palette
     let entry: AtmosEntry
     let snapshot: WeatherSnapshot
     let line: WeatherLine
 
     var body: some View {
-        let hours = snapshot.hours(from: entry.date, count: 13)
-        let days = Array(snapshot.days(from: entry.date, count: 5).dropFirst())
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
-                    PlaceHeader(entry: entry, snapshot: snapshot)
-                    Text(line.temperature)
-                        .figure(68, limit: 72)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.leading, -3)
-                        .padding(.vertical, -4)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 14) {
+                    StationTitle(entry: entry, name: snapshot.place.name)
+                    TemperatureFigure(text: line.temperature, size: 108, limit: 110)
+                        .padding(.leading, 13)
                         .widgetAccentable()
                 }
-                Spacer(minLength: 8)
+                .layoutPriority(1)
+                Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(line.now.code.label(isDay: line.now.isDay))
-                        .font(.subheadline.weight(.medium))
-                        .minimumScaleFactor(0.75)
-                    if let apparent = line.apparent {
-                        Text(apparent).font(.caption).foregroundStyle(palette.soft)
+                    Text(line.condition).font(.reading(.subheadline, weight: .semibold))
+                    if let apparent = line.apparent { note(apparent) }
+                    note(line.rainLine)
+                    if let speed = line.now.windSpeed {
+                        HStack(spacing: 7) {
+                            if let direction = line.now.windDirection {
+                                WindBarbView(speed: speed, direction: direction, size: 17).foregroundStyle(palette.soft)
+                            }
+                            note("Vent \(entry.formatter.wind(speed))")
+                        }
                     }
-                    if let wind = line.now.windSpeed {
-                        Label(entry.formatter.wind(wind), systemImage: "wind")
-                            .font(.caption).foregroundStyle(palette.soft)
-                    }
-                    Label(line.rainLine, systemImage: "drop")
-                        .font(.caption.weight(.medium)).foregroundStyle(palette.accent)
-                        .minimumScaleFactor(0.75)
                 }
                 .lineLimit(1)
-                .labelStyle(TightLabelStyle())
+                .minimumScaleFactor(0.75)
+                .padding(.top, WidgetStation.mark.y - 10)
+                .padding(.trailing, 18)
             }
-            Spacer(minLength: 6)
-            HourlyGraph(hours: hours, formatter: entry.formatter)
+            Spacer(minLength: 4)
+            HourTrace(hours: snapshot.hours(from: entry.date, count: 13), formatter: entry.formatter,
+                      stride: 3, inset: 20, temperatureSize: 15, hourSize: 10)
+                .frame(height: 94)
+                .widgetAccentable()
+            Spacer(minLength: 4)
+            WeekBand(days: snapshot.days(from: entry.date, count: 7), formatter: entry.formatter, date: entry.date,
+                     figureSize: 13.5, labelSize: 10, showsRain: false)
                 .frame(height: 98)
-            Spacer(minLength: 8)
-            Hairline()
-            Spacer(minLength: 6)
-            DayTable(days: days, entry: entry)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 9)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.spoken)
     }
-}
 
-struct TightLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 4) {
-            configuration.icon
-            configuration.title
-        }
-    }
-}
-
-/// Courbe de température sur 12 h, avec la probabilité de pluie en barres fines.
-struct HourlyGraph: View {
-    @Environment(\.palette) private var palette
-    let hours: [HourForecast]
-    let formatter: AtmosFormatter
-
-    var body: some View {
-        GeometryReader { proxy in
-            let inset: CGFloat = 12
-            let area = CGRect(x: inset, y: 20, width: proxy.size.width - 2 * inset, height: 28)
-            let points = CurveMath.points(hours.map { formatter.units.temperature.convert($0.temperature) }, in: area)
-            let base = proxy.size.height - 16
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(hours.enumerated()), id: \.element.id) { index, hour in
-                    if points.indices.contains(index), let chance = hour.precipitationProbability, chance >= 10 {
-                        let height = max(3, 24 * CGFloat(chance) / 100)
-                        Capsule()
-                            .fill(chance >= 40 ? palette.accent : palette.hairline)
-                            .frame(width: 3, height: height)
-                            .position(x: points[index].x, y: base - height / 2)
-                    }
-                }
-                CurveMath.path(points)
-                    .stroke(palette.ink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                    .widgetAccentable()
-                if let first = points.first {
-                    Circle().fill(palette.ink).frame(width: 6, height: 6).position(first).widgetAccentable()
-                }
-                ForEach(Array(stride(from: 0, to: hours.count, by: 3)), id: \.self) { index in
-                    if points.indices.contains(index) {
-                        Text(formatter.temperature(hours[index].temperature))
-                            .font(.caption.weight(.medium))
-                            .monospacedDigit()
-                            .fixedSize()
-                            .position(x: points[index].x + 2, y: points[index].y - 13)
-                        Text(index == 0 ? "Mnt" : formatter.hour(hours[index].date))
-                            .font(.caption2)
-                            .foregroundStyle(palette.soft)
-                            .fixedSize()
-                            .position(x: points[index].x, y: proxy.size.height - 5)
-                    }
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-private struct DayTable: View {
-    @Environment(\.palette) private var palette
-    let days: [DayForecast]
-    let entry: AtmosEntry
-
-    var body: some View {
-        let low = days.map(\.minimum).min() ?? 0
-        let high = days.map(\.maximum).max() ?? 1
-        VStack(spacing: 8) {
-            ForEach(days) { day in
-                HStack(spacing: 10) {
-                    Text(entry.formatter.weekday(day.date, relativeTo: entry.date, short: true))
-                        .frame(width: 34, alignment: .leading)
-                    Image(systemName: day.code.symbol(isDay: true))
-                        .frame(width: 20)
-                        .widgetAccentable()
-                    Text((day.precipitationProbability ?? 0) >= 20 ? entry.formatter.percent(day.precipitationProbability ?? 0) : "")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(palette.accent)
-                        .frame(width: 32, alignment: .leading)
-                    Text(entry.formatter.temperature(day.minimum))
-                        .foregroundStyle(palette.soft)
-                        .frame(width: 30, alignment: .trailing)
-                    TemperatureRangeBar(low: day.minimum, high: day.maximum, weekLow: low, weekHigh: high)
-                    Text(entry.formatter.temperature(day.maximum))
-                        .frame(width: 30, alignment: .trailing)
-                }
-                .font(.footnote.weight(.medium))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            }
-        }
+    private func note(_ text: String) -> some View {
+        Text(text).font(.reading(.caption)).foregroundStyle(palette.soft)
     }
 }

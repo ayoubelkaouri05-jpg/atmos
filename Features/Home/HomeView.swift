@@ -1,308 +1,333 @@
 import SwiftUI
 
+/// Le bulletin : une page de ciel, le lieu posé sur sa carte de pression, puis les instruments.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Binding var isPickingPlace: Bool
 
     var body: some View {
-        ZStack {
-            SkyBackground(scene: scene)
-            switch model.phase {
-            case .ready:
-                if let snapshot = model.snapshot {
-                    // Rafraîchit l'heure affichée chaque minute, sans appel réseau.
-                    TimelineView(.everyMinute) { timeline in
-                        if let now = snapshot.conditions(at: timeline.date) {
-                            HomeContent(snapshot: snapshot, now: now, date: timeline.date, isPickingPlace: $isPickingPlace)
-                        } else {
-                            FailureView(error: model.notice ?? .offline)
+        GeometryReader { proxy in
+            ZStack {
+                AtmosphereView(state: state, isVisible: model.tab == .home)
+                switch model.phase {
+                case .ready:
+                    if let snapshot = model.snapshot {
+                        // Rafraîchit l'heure affichée chaque minute, sans appel réseau.
+                        TimelineView(.everyMinute) { timeline in
+                            if let now = snapshot.conditions(at: timeline.date) {
+                                BulletinPage(snapshot: snapshot, now: now, date: timeline.date,
+                                             safeTop: proxy.safeAreaInsets.top, isPickingPlace: $isPickingPlace)
+                            } else {
+                                FailureView(error: model.notice ?? .offline)
+                            }
                         }
                     }
+                case .failed(let error): FailureView(error: error)
+                case .loading, .needsPlace: LoadingPlate()
                 }
-            case .failed(let error):
-                FailureView(error: error)
-            case .loading, .needsPlace:
-                HomeSkeleton()
             }
         }
         .environment(\.palette, palette.onSky)
+        .foregroundStyle(palette.onSky.ink)
     }
 
-    private var scene: SkyScene {
-        guard let now = model.snapshot?.conditions(at: Date()) else { return .partlyNight }
-        return now.code.scene(isDay: now.isDay)
+    private var state: AtmosphereState {
+        model.snapshot.flatMap { AtmosphereState(snapshot: $0, at: Date()) } ?? AtmosphereState()
     }
 }
 
-private struct HomeContent: View {
+private struct BulletinPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     let snapshot: WeatherSnapshot
     let now: CurrentWeather
     let date: Date
+    let safeTop: CGFloat
     @Binding var isPickingPlace: Bool
+    @State private var scroll: CGFloat = 0
+
+    /// Position du repère cuivre : les isobares sont calées dessus.
+    private let mark = CGPoint(x: 31, y: 38)
 
     var body: some View {
         let f = model.formatter
         GeometryReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    Spacer(minLength: 24)
-                    hero(f)
-                        .padding(.bottom, 28)
-                    HourStrip(hours: snapshot.hours(from: date, count: 24), formatter: f)
-                }
-                .frame(minHeight: proxy.size.height)
+            ZStack(alignment: .topLeading) {
+                IsobarLayer(chart: model.isobars, anchor: CGPoint(x: mark.x, y: mark.y + safeTop))
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.30), .init(color: .black.opacity(0.25), location: 0.62),
+                                                 .init(color: .clear, location: 0.80)], startPoint: .top, endPoint: .bottom))
+                    .ignoresSafeArea()
+                    // La carte reste solidaire du lieu et s'efface quand on descend vers les instruments.
+                    .offset(y: -scroll * 0.55)
+                    .opacity(1 - min(max(scroll / 320, 0), 1))
 
-                VStack(alignment: .leading, spacing: 0) {
-                    shortcuts(f)
-                    ConditionDetails(snapshot: snapshot, now: now, date: date, formatter: f)
-                        .padding(.top, 28)
-                    Attribution(text: "Prévisions Open-Meteo", url: "https://open-meteo.com/")
-                        .padding(.vertical, 28)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        cover(f)
+                            .frame(minHeight: proxy.size.height)
+                        InstrumentSheet(snapshot: snapshot, now: now, date: date, formatter: f)
+                    }
+                    .background {
+                        GeometryReader { inner in
+                            Color.clear.preference(key: ScrollKey.self, value: -inner.frame(in: .named("bulletin")).minY)
+                        }
+                    }
                 }
-                .padding(.horizontal, 24)
-                .background(alignment: .top) {
-                    // Le contenu détaillé repose sur un fond uni : le ciel ne gêne pas la lecture.
-                    palette.background.opacity(palette.isDark ? 0.72 : 0.80)
-                        .padding(.bottom, -600)
-                }
+                .coordinateSpace(name: "bulletin")
+                .scrollIndicators(.hidden)
+                .refreshable { await model.refresh(force: true) }
             }
-            .scrollIndicators(.hidden)
-            .refreshable { await model.refresh(force: true) }
+            .onPreferenceChange(ScrollKey.self) { scroll = max($0, 0) }
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    // MARK: Première page
+
+    private func cover(_ f: AtmosFormatter) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            masthead(f)
+            Spacer(minLength: 40)
+            TemperatureFigure(text: f.temperature(now.temperature), size: 232, limit: 250)
+                .padding(.leading, 14)
+                .contentTransition(.opacity)
+            report(f)
+                .padding(.top, 26)
+            hours(f)
+                .padding(.top, 22)
+        }
+    }
+
+    private func masthead(_ f: AtmosFormatter) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            StationMark()
+                .padding(.leading, mark.x - 6.5)
+                .padding(.top, mark.y - 6.5)
             Button { isPickingPlace = true } label: {
-                HStack(spacing: 6) {
-                    Text(snapshot.place.name).font(.title2.weight(.medium))
-                    Image(systemName: snapshot.place.source == .device ? "location.fill" : "chevron.down")
-                        .font(.caption)
-                        .foregroundStyle(palette.soft)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(snapshot.place.name)
+                        .font(.reading(.title))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.leading)
+                    Annotation("\(AtmosFormatter.latitude(snapshot.place.coordinate.latitude))   \(AtmosFormatter.longitude(snapshot.place.coordinate.longitude))")
+                    FreshnessLine(snapshot: snapshot, date: date)
                 }
-                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Lieu : \(snapshot.place.name)")
+            .padding(.leading, 12)
+            .padding(.top, mark.y - 20)
+            .accessibilityElement(children: .combine)
             .accessibilityHint("Changer de ville")
-            FreshnessLine(snapshot: snapshot, date: date)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 8)
     }
 
-    private func hero(_ f: AtmosFormatter) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(f.temperature(now.temperature))
-                .figure(148, limit: 176)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.leading, -8)
-                .padding(.vertical, -10)
-                .contentTransition(.numericText())
-            Text(now.code.label(isDay: now.isDay))
-                .font(.title.weight(.regular))
-            HStack(spacing: 14) {
-                if let apparent = now.apparentTemperature {
-                    Text("Ressenti \(f.temperature(apparent))")
-                }
-                if let day = snapshot.today(at: date) {
-                    Text("Min. \(f.temperature(day.minimum))")
-                    Text("Max. \(f.temperature(day.maximum))")
+    /// Une marge étroite pour les mesures, une colonne large pour la phrase : la page d'une revue.
+    private func report(_ f: AtmosFormatter) -> some View {
+        let day = snapshot.today(at: date)
+        return HStack(alignment: .firstTextBaseline, spacing: 18) {
+            VStack(alignment: .leading, spacing: 7) {
+                if let apparent = now.apparentTemperature { margin("Ressenti", f.temperature(apparent)) }
+                if let day {
+                    margin("Min.", f.temperature(day.minimum))
+                    margin("Max.", f.temperature(day.maximum))
                 }
             }
-            .font(.body)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(palette.soft)
-            .padding(.top, 6)
-            Text(SummaryComposer.summary(for: snapshot, at: date, formatter: f))
-                .font(.body.weight(.medium))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
+            .frame(width: 112, alignment: .leading)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(now.code.label(isDay: now.isDay) + ".")
+                    .font(.reading(.title3, weight: .semibold))
+                Text(SummaryComposer.summary(for: snapshot, at: date, formatter: f))
+                    .font(.reading(.body))
+                    .lineSpacing(3)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .combine)
     }
 
-    private func shortcuts(_ f: AtmosFormatter) -> some View {
-        let days = snapshot.days(from: date, count: 2)
-        return VStack(spacing: 0) {
-            if days.count == 2 {
-                let tomorrow = days[1]
-                ShortcutRow(symbol: tomorrow.code.symbol(isDay: true), title: "Demain, \(tomorrow.code.label(isDay: true).lowercased())",
-                            detail: "\(f.temperature(tomorrow.minimum)) / \(f.temperature(tomorrow.maximum))") {
-                    model.tab = .forecast
-                }
-                Hairline()
-            }
-            ShortcutRow(symbol: "map", title: "Radar de pluie", detail: "Images réelles") {
-                model.tab = .radar
-            }
+    private func margin(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Annotation(title)
+            Spacer(minLength: 2)
+            Text(value).font(.reading(.callout))
         }
-        .padding(.top, 8)
     }
-}
 
-/// Âge des données, et problème éventuel.
-struct FreshnessLine: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.palette) private var palette
-    let snapshot: WeatherSnapshot
-    let date: Date
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let notice = model.notice {
-                Image(systemName: notice == .offline ? "wifi.slash" : "exclamationmark.circle")
-                Text(notice == .offline ? "Hors connexion. Prévisions reçues " + AtmosFormatter.age(snapshot.age(at: date))
-                     : (notice.errorDescription ?? ""))
-            } else if model.isRefreshing {
-                Text("Actualisation…")
-            } else {
-                Text("Actualisé " + AtmosFormatter.age(snapshot.age(at: date)))
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(palette.soft)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private struct HourStrip: View {
-    @Environment(\.palette) private var palette
-    let hours: [HourForecast]
-    let formatter: AtmosFormatter
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(hours.enumerated()), id: \.element.id) { index, hour in
-                    VStack(spacing: 9) {
-                        Text(index == 0 ? "Mnt" : formatter.hour(hour.date))
-                            .font(.footnote)
-                            .foregroundStyle(palette.soft)
-                        Image(systemName: hour.code.symbol(isDay: hour.isDay))
-                            .font(.body)
-                            .frame(height: 22)
-                        Text(formatter.temperature(hour.temperature))
-                            .font(.body.weight(.medium))
-                            .monospacedDigit()
-                        Text(hour.precipitationProbability.map { formatter.percent($0) } ?? "–")
-                            .font(.caption.weight(.medium))
-                            .monospacedDigit()
-                            .foregroundStyle((hour.precipitationProbability ?? 0) >= 40 ? palette.accent : palette.soft)
+    private func hours(_ f: AtmosFormatter) -> some View {
+        let hours = snapshot.hours(from: date, count: 25)
+        let step: CGFloat = 38
+        return ScrollView(.horizontal) {
+            HourTrace(hours: hours, formatter: f, showsConditions: true)
+                .frame(width: step * CGFloat(max(hours.count - 1, 1)) + 48, height: 196)
+                .overlay(alignment: .leading) {
+                    // Une zone lisible par VoiceOver pour chaque heure.
+                    HStack(spacing: 0) {
+                        ForEach(hours) { hour in
+                            Color.clear
+                                .frame(width: step)
+                                .accessibilityElement()
+                                .accessibilityLabel(HourSpeech.text(hour, f, isNow: hour.id == hours.first?.id))
+                        }
                     }
-                    .frame(minWidth: 58)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(spoken(hour, isNow: index == 0))
+                    .padding(.leading, 5)
                 }
-            }
-            .padding(.horizontal, 12)
         }
         .scrollIndicators(.hidden)
-        .padding(.vertical, 16)
-        .overlay(alignment: .top) { Hairline().padding(.horizontal, 24) }
-    }
-
-    private func spoken(_ hour: HourForecast, isNow: Bool) -> String {
-        var text = "\(isNow ? "Maintenant" : formatter.hour(hour.date)), \(formatter.temperature(hour.temperature)), \(hour.code.label(isDay: hour.isDay))"
-        if let chance = hour.precipitationProbability { text += ", pluie \(formatter.percent(chance))" }
-        return text
+        .padding(.bottom, 8)
     }
 }
 
-private struct ShortcutRow: View {
-    @Environment(\.palette) private var palette
-    let symbol: String
-    let title: String
-    let detail: String
-    let action: () -> Void
+private struct ScrollKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
 
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).frame(width: 26).foregroundStyle(palette.soft)
-                Text(title).font(.body.weight(.medium)).multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                Text(detail).font(.subheadline).foregroundStyle(palette.soft).monospacedDigit()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(palette.soft)
-            }
-            .frame(minHeight: 60)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+enum HourSpeech {
+    static func text(_ hour: HourForecast, _ f: AtmosFormatter, isNow: Bool) -> String {
+        var parts = [isNow ? "Maintenant" : f.hour(hour.date), f.temperature(hour.temperature), hour.code.label(isDay: hour.isDay)]
+        if let chance = hour.precipitationProbability { parts.append("pluie \(f.percent(chance))") }
+        if let rain = hour.precipitation, rain > 0 { parts.append(f.precipitation(rain)) }
+        if let wind = hour.windSpeed { parts.append("vent \(f.wind(wind))") }
+        if let humidity = hour.humidity { parts.append("humidité \(f.percent(humidity))") }
+        return parts.joined(separator: ", ")
     }
 }
 
-private struct ConditionDetails: View {
+/// Les instruments : chaque mesure a le dessin qui lui convient.
+private struct InstrumentSheet: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     let snapshot: WeatherSnapshot
     let now: CurrentWeather
     let date: Date
     let formatter: AtmosFormatter
 
-    private struct Item: Identifiable {
-        let title: String
-        let value: String
-        let note: String?
-        var id: String { title }
+    var body: some View {
+        let day = snapshot.today(at: date)
+        VStack(alignment: .leading, spacing: 0) {
+            tomorrow
+            wind.padding(.top, 34)
+            pressure.padding(.top, 42)
+            sun(day).padding(.top, 42)
+            table(day).padding(.top, 34)
+            Attribution(text: "Données Open-Meteo", url: "https://open-meteo.com/").padding(.top, 26)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 30)
+        .padding(.bottom, 30)
+        .background { palette.field.opacity(0.88).padding(.bottom, -700) }
     }
 
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 24, alignment: .topLeading),
-                            GridItem(.flexible(), spacing: 24, alignment: .topLeading)],
-                  alignment: .leading, spacing: 26) {
-            ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title).font(.footnote).foregroundStyle(palette.soft)
-                    Text(item.value).font(.title2.weight(.light)).monospacedDigit()
-                    if let note = item.note {
-                        Text(note).font(.footnote).foregroundStyle(palette.soft)
+    @ViewBuilder private var tomorrow: some View {
+        let days = snapshot.days(from: date, count: 2)
+        if days.count == 2 {
+            Button { model.tab = .forecast } label: {
+                Text("Demain, \(days[1].code.label(isDay: true).lowercased()), de \(formatter.temperature(days[1].minimum)) à \(formatter.temperature(days[1].maximum)).")
+            }
+            .buttonStyle(ReferenceButtonStyle())
+            .accessibilityHint("Ouvrir les prévisions")
+        }
+    }
+
+    @ViewBuilder private var wind: some View {
+        if let speed = now.windSpeed {
+            HStack(alignment: .center, spacing: 26) {
+                if let direction = now.windDirection {
+                    WindRose(direction: direction).frame(width: 138, height: 138)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Annotation("Vent")
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(formatter.windValue(speed)).font(.system(size: 50, design: .serif))
+                        Text(formatter.units.wind.label).font(.reading(.callout)).foregroundStyle(palette.soft)
+                    }
+                    if let direction = now.windDirection {
+                        Text("De secteur \(AtmosFormatter.compass(direction))").font(.reading(.callout))
+                    }
+                    if let gusts = now.windGusts {
+                        Text("Rafales \(formatter.wind(gusts))").font(.reading(.callout)).foregroundStyle(palette.soft)
                     }
                 }
-                .accessibilityElement(children: .combine)
             }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    @ViewBuilder private var pressure: some View {
+        let values = snapshot.hours(from: date, count: 25).compactMap(\.pressure)
+        if let current = now.pressure, values.count > 12 {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(formatter.pressure(current)).font(.reading(.title2))
+                    if let trend = snapshot.pressureTrend(at: date) {
+                        Text(trend.label).font(.reading(.callout)).italic().foregroundStyle(palette.soft)
+                    }
+                    Spacer()
+                    Annotation("24 h")
+                }
+                Barograph(values: values).frame(height: 112)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    @ViewBuilder private func sun(_ day: DayForecast?) -> some View {
+        if let sunrise = day?.sunrise, let sunset = day?.sunset {
+            VStack(spacing: 6) {
+                SunArc(progress: SunCourse.progress(at: date, sunrise: sunrise, sunset: sunset))
+                    .frame(height: 92)
+                    .padding(.horizontal, 34)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Annotation("Lever")
+                        Text(formatter.time(sunrise)).font(.reading(.title3))
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Annotation("Coucher")
+                        Text(formatter.time(sunset)).font(.reading(.title3))
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 
     /// Une donnée absente n'est pas affichée, plutôt que remplacée par un zéro.
-    private var items: [Item] {
-        var items: [Item] = []
-        if let wind = now.windSpeed {
-            let direction = now.windDirection.map { "De \(AtmosFormatter.compass($0))" }
-            let gusts = now.windGusts.map { "rafales \(formatter.wind($0))" }
-            items.append(Item(title: "Vent", value: formatter.wind(wind),
-                              note: [direction, gusts].compactMap { $0 }.joined(separator: ", ")))
+    private func table(_ day: DayForecast?) -> some View {
+        VStack(spacing: 0) {
+            if let humidity = now.humidity { line("Humidité", formatter.percent(humidity)) }
+            if let rain = day?.precipitationSum { line("Précipitations du jour", formatter.precipitation(rain)) }
+            if let uv = day?.uvIndexMax { line("Indice UV maximal", "\(AtmosFormatter.integer(uv)), \(uvLabel(uv))") }
         }
-        if let humidity = now.humidity {
-            items.append(Item(title: "Humidité", value: formatter.percent(humidity), note: nil))
-        }
-        if let day = snapshot.today(at: date) {
-            if let rain = day.precipitationSum {
-                items.append(Item(title: "Précipitations du jour", value: formatter.precipitation(rain), note: nil))
+    }
+
+    private func line(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 0) {
+            Hairline()
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).foregroundStyle(palette.soft)
+                Spacer()
+                Text(value)
             }
-            if let uv = day.uvIndexMax {
-                items.append(Item(title: "Indice UV max.", value: AtmosFormatter.integer(uv), note: uvLabel(uv)))
-            }
-            if let sunrise = day.sunrise { items.append(Item(title: "Lever du soleil", value: formatter.time(sunrise), note: nil)) }
-            if let sunset = day.sunset { items.append(Item(title: "Coucher du soleil", value: formatter.time(sunset), note: nil)) }
+            .font(.reading(.body))
+            .frame(minHeight: 48)
         }
-        return items
+        .accessibilityElement(children: .combine)
     }
 
     private func uvLabel(_ value: Double) -> String {
         switch value.rounded() {
-        case ..<3: return "Faible"
-        case ..<6: return "Modéré"
-        case ..<8: return "Élevé"
-        case ..<11: return "Très élevé"
-        default: return "Extrême"
+        case ..<3: return "faible"
+        case ..<6: return "modéré"
+        case ..<8: return "élevé"
+        case ..<11: return "très élevé"
+        default: return "extrême"
         }
     }
 }

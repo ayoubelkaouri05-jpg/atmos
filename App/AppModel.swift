@@ -3,8 +3,17 @@ import Observation
 import SwiftUI
 import WidgetKit
 
-enum AppTab: String, Hashable {
+enum AppTab: String, Hashable, CaseIterable {
     case home, forecast, radar, settings
+
+    var title: String {
+        switch self {
+        case .home: return "Maintenant"
+        case .forecast: return "Prévisions"
+        case .radar: return "Radar"
+        case .settings: return "Réglages"
+        }
+    }
 }
 
 /// État de l'application. Les vues n'appellent jamais le réseau directement.
@@ -21,6 +30,8 @@ final class AppModel {
     private(set) var phase: Phase = .loading
     private(set) var snapshot: WeatherSnapshot?
     private(set) var isRefreshing = false
+    /// Isobares autour du lieu, vides tant qu'aucune carte récente n'est disponible.
+    private(set) var isobars: IsobarChart = .empty
     /// Dernier problème rencontré alors que des données restent affichables.
     private(set) var notice: AtmosError?
     private(set) var locationStatus: CLAuthorizationStatus
@@ -39,6 +50,7 @@ final class AppModel {
     @ObservationIgnored let location: LocationService
     @ObservationIgnored let notifications: NotificationService
     @ObservationIgnored let radar = RadarService()
+    @ObservationIgnored let pressure: PressureService
     @ObservationIgnored let geocoding = GeocodingService()
     @ObservationIgnored private var generation = 0
 
@@ -48,6 +60,7 @@ final class AppModel {
         self.location = location
         repository = WeatherRepository(cache: cache)
         notifications = NotificationService(cache: cache)
+        pressure = PressureService(cache: cache)
         settings = cache.settings()
         locationStatus = location.status
         #if DEBUG
@@ -65,12 +78,20 @@ final class AppModel {
         AtmosFormatter(units: settings.units, timeZone: snapshot?.timeZone ?? .current)
     }
 
+    /// Temps affiché, qui donne leur nuance aux pages.
+    var scene: SkyScene? {
+        snapshot?.conditions(at: Date()).map { $0.code.scene(isDay: $0.isDay) }
+    }
+
     // MARK: Cycle de vie
 
     func start() async {
         if let cached = cache.snapshot(), cached.conditions(at: Date()) != nil {
             snapshot = cached
             phase = .ready
+            if let field = cache.pressure(), field.isUsable(for: cached.place.coordinate, at: Date()) {
+                isobars = IsobarTracer.chart(for: field)
+            }
         }
         await refresh()
     }
@@ -107,6 +128,7 @@ final class AppModel {
             snapshot = fresh
             phase = .ready
             notice = nil
+            await loadIsobars(for: fresh.place)
             if changed { WidgetCenter.shared.reloadAllTimelines() }
         } catch is CancellationError {
             return
@@ -121,6 +143,15 @@ final class AppModel {
                 phase = .failed(failure)
             }
         }
+    }
+
+    /// La carte de pression est un plus : son absence ne bloque jamais la météo.
+    private func loadIsobars(for place: Place) async {
+        guard let field = try? await pressure.field(around: place.coordinate) else {
+            if cache.pressure()?.isUsable(for: place.coordinate, at: Date()) != true { isobars = .empty }
+            return
+        }
+        isobars = await Task.detached(priority: .userInitiated) { IsobarTracer.chart(for: field) }.value
     }
 
     private func resolvePlace() async throws -> Place {

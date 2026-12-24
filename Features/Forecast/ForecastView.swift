@@ -1,14 +1,16 @@
 import SwiftUI
 
+/// Prévisions : une frise verticale où le temps descend la page, puis la semaine en une seule bande.
 struct ForecastView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
-    @State private var metric: HourlyMetric = .temperature
-    @State private var openDay: Date?
+    @State private var measure: HourlyMeasure = .rain
+    @State private var showsTwoDays = false
+    @State private var selectedDay: Date?
 
     var body: some View {
         ZStack {
-            palette.background.ignoresSafeArea()
+            palette.field.ignoresSafeArea()
             if let snapshot = model.snapshot {
                 TimelineView(.everyMinute) { timeline in
                     content(snapshot, date: timeline.date)
@@ -16,283 +18,135 @@ struct ForecastView: View {
             } else if case .failed(let error) = model.phase {
                 FailureView(error: error)
             } else {
-                HomeSkeleton()
+                LoadingPlate()
             }
         }
     }
 
     private func content(_ snapshot: WeatherSnapshot, date: Date) -> some View {
         let f = model.formatter
-        let hours = snapshot.hours(from: date, count: 48)
+        let hours = snapshot.hours(from: date, count: showsTwoDays ? 48 : 24)
         let days = snapshot.days(from: date, count: 7)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Prévisions").font(.largeTitle.weight(.medium)).accessibilityAddTraits(.isHeader)
-                    Text(snapshot.place.name).font(.title3).foregroundStyle(palette.soft)
-                    FreshnessLine(snapshot: snapshot, date: date).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Prévisions")
+                        .font(.system(size: 46, design: .serif))
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("\(snapshot.place.name), \(f.longDate(date))").font(.reading(.body)).italic().foregroundStyle(palette.soft)
+                    FreshnessLine(snapshot: snapshot, date: date).padding(.top, 4)
                 }
                 .padding(.horizontal, 24)
-                .padding(.top, 16)
+                .padding(.top, 22)
 
-                Picker("Donnée affichée", selection: $metric) {
-                    ForEach(HourlyMetric.allCases) { Text($0.label).tag($0) }
+                week(days, date: date, f: f)
+                    .padding(.top, 34)
+
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text("Heure par heure").font(.reading(.title2)).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 12)
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 24)
-                .padding(.top, 24)
+                .padding(.top, 44)
 
-                HourlyChart(hours: hours, metric: metric, formatter: f, date: date)
-                    .padding(.top, 18)
+                MeasureSelector(selection: $measure)
+                    .padding(.leading, 24)
+                    .padding(.top, 6)
 
-                Text("7 jours")
-                    .font(.title2.weight(.medium))
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 36)
-                    .padding(.bottom, 6)
+                HourRiver(hours: hours, measure: measure, formatter: f, date: date)
+                    .padding(.top, 10)
 
-                let low = days.map(\.minimum).min() ?? 0
-                let high = days.map(\.maximum).max() ?? 1
-                ForEach(days) { day in
-                    DayRow(day: day, date: date, weekLow: low, weekHigh: high, formatter: f, isOpen: openDay == day.date) {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            openDay = openDay == day.date ? nil : day.date
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    if day.id != days.last?.id { Hairline().padding(.horizontal, 24) }
+                Button(showsTwoDays ? "Revenir à 24 heures" : "Afficher les 24 heures suivantes") {
+                    withAnimation(.easeInOut(duration: 0.3)) { showsTwoDays.toggle() }
                 }
+                .buttonStyle(ReferenceButtonStyle())
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
 
-                Attribution(text: "Prévisions Open-Meteo", url: "https://open-meteo.com/")
+                Attribution(text: "Données Open-Meteo", url: "https://open-meteo.com/")
                     .padding(24)
             }
         }
         .refreshable { await model.refresh(force: true) }
     }
+
+    // MARK: Semaine
+
+    private func week(_ days: [DayForecast], date: Date, f: AtmosFormatter) -> some View {
+        let chosen = days.first { $0.date == selectedDay } ?? days.first
+        return VStack(alignment: .leading, spacing: 18) {
+            WeekBand(days: days, formatter: f, date: date, selected: chosen?.date)
+                .frame(height: 236)
+                .overlay {
+                    HStack(spacing: 0) {
+                        ForEach(days) { day in
+                            Button { selectedDay = day.date } label: { Color.clear.contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(spoken(day, date: date, f: f))
+                                .accessibilityAddTraits(chosen?.date == day.date ? [.isSelected] : [])
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+            if let chosen {
+                DayNote(day: chosen, date: date, formatter: f)
+                    .padding(.horizontal, 24)
+            }
+        }
+    }
+
+    private func spoken(_ day: DayForecast, date: Date, f: AtmosFormatter) -> String {
+        var text = "\(f.weekday(day.date, relativeTo: date)), \(day.code.label(isDay: true)), de \(f.temperature(day.minimum)) à \(f.temperature(day.maximum))"
+        if let value = day.precipitationProbability { text += ", pluie \(f.percent(value))" }
+        return text
+    }
 }
 
-enum HourlyMetric: String, CaseIterable, Identifiable {
-    case temperature, rain, wind, humidity
+/// Mesure affichée dans la marge droite de la frise. La température, elle, est toujours visible.
+enum HourlyMeasure: String, CaseIterable, Identifiable {
+    case rain, wind, humidity
     var id: String { rawValue }
-
     var label: String {
         switch self {
-        case .temperature: return "Temp."
         case .rain: return "Pluie"
         case .wind: return "Vent"
         case .humidity: return "Humidité"
         }
     }
-
-    func value(_ hour: HourForecast) -> Double? {
-        switch self {
-        case .temperature: return hour.temperature
-        case .rain: return hour.precipitationProbability
-        case .wind: return hour.windSpeed
-        case .humidity: return hour.humidity
-        }
-    }
-
-    func text(_ value: Double, _ f: AtmosFormatter) -> String {
-        switch self {
-        case .temperature: return f.temperature(value)
-        case .rain, .humidity: return f.percent(value)
-        case .wind: return f.windValue(value)
-        }
-    }
 }
 
-/// 48 heures défilables. La pluie se lit en barres (probabilité), le reste en courbe.
-private struct HourlyChart: View {
+private struct MeasureSelector: View {
     @Environment(\.palette) private var palette
-    @ScaledMetric(relativeTo: .footnote) private var step: CGFloat = 58
-    let hours: [HourForecast]
-    let metric: HourlyMetric
-    let formatter: AtmosFormatter
-    let date: Date
-
-    private let plotHeight: CGFloat = 104
+    @Binding var selection: HourlyMeasure
 
     var body: some View {
-        // Une série continue est nécessaire : on s'arrête à la première valeur manquante.
-        let series = Array(hours.prefix { metric.value($0) != nil })
-        let values = series.compactMap { metric.value($0) }
-        if series.count < 2 {
-            Text("Donnée indisponible pour ce lieu.")
-                .foregroundStyle(palette.soft)
-                .frame(maxWidth: .infinity, minHeight: 200)
-        } else {
-            ScrollView(.horizontal) {
-                VStack(alignment: .leading, spacing: 0) {
-                    plot(series: series, values: values)
-                    HStack(spacing: 0) {
-                        ForEach(Array(series.enumerated()), id: \.element.id) { index, hour in
-                            column(index, hour)
+        HStack(spacing: 24) {
+            ForEach(HourlyMeasure.allCases) { measure in
+                Button { selection = measure } label: {
+                    Text(measure.label)
+                        .font(.reading(.body))
+                        .foregroundStyle(selection == measure ? palette.ink : palette.soft)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(selection == measure ? palette.mark : .clear).frame(height: 1.5).offset(y: 5)
                         }
-                    }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 6)
-            }
-            .scrollIndicators(.hidden)
-        }
-    }
-
-    private func plot(series: [HourForecast], values: [Double]) -> some View {
-        let width = step * CGFloat(series.count)
-        let area = CGRect(x: step / 2, y: 30, width: width - step, height: plotHeight - 42)
-        let points = metric == .rain ? barTops(values, area: area) : CurveMath.points(values, in: area)
-        return ZStack(alignment: .topLeading) {
-            if metric == .rain {
-                Path { path in
-                    for point in points {
-                        path.move(to: CGPoint(x: point.x, y: area.maxY))
-                        path.addLine(to: point)
-                    }
-                }
-                .stroke(palette.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-            } else {
-                CurveMath.path(points)
-                    .stroke(palette.ink, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                if let first = points.first {
-                    Circle().fill(palette.ink).frame(width: 7, height: 7).position(first)
-                }
-            }
-            ForEach(points.indices, id: \.self) { index in
-                Text(metric.text(values[index], formatter))
-                    .font(.footnote.weight(.medium))
-                    .monospacedDigit()
-                    .fixedSize()
-                    .position(x: points[index].x, y: points[index].y - 18)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == measure ? [.isSelected] : [])
             }
         }
-        .frame(width: width, height: plotHeight)
-        .accessibilityHidden(true)
-    }
-
-    private func barTops(_ values: [Double], area: CGRect) -> [CGPoint] {
-        values.enumerated().map { index, value in
-            CGPoint(x: area.minX + CGFloat(index) * step, y: area.maxY - max(1, area.height * CGFloat(value) / 100))
-        }
-    }
-
-    private func column(_ index: Int, _ hour: HourForecast) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: metric == .wind ? "arrow.up" : hour.code.symbol(isDay: hour.isDay))
-                .font(metric == .wind ? .footnote : .body)
-                // La flèche montre où va le vent ; l'API donne d'où il vient.
-                .rotationEffect(.degrees(metric == .wind ? (hour.windDirection ?? 0) + 180 : 0))
-                .frame(height: 22)
-            Text(detail(hour))
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(palette.accent)
-                .frame(minHeight: 16)
-            Text(label(index, hour))
-                .font(.footnote)
-                .foregroundStyle(palette.soft)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .frame(width: step)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(index, hour))
-    }
-
-    private func detail(_ hour: HourForecast) -> String {
-        switch metric {
-        case .temperature: return hour.precipitationProbability.map { $0 >= 20 ? formatter.percent($0) : "" } ?? ""
-        case .rain: return hour.precipitation.map { $0 > 0 ? formatter.precipitation($0) : "" } ?? ""
-        case .wind: return hour.windDirection.map { AtmosFormatter.compass($0) } ?? ""
-        case .humidity: return ""
-        }
-    }
-
-    private func label(_ index: Int, _ hour: HourForecast) -> String {
-        if index == 0 { return "Mnt" }
-        let text = formatter.hour(hour.date)
-        // Minuit : on nomme le nouveau jour.
-        return text.hasPrefix("0") ? formatter.weekday(hour.date, relativeTo: date, short: true) : text
-    }
-
-    private func spoken(_ index: Int, _ hour: HourForecast) -> String {
-        var parts = [index == 0 ? "Maintenant" : formatter.hour(hour.date),
-                     formatter.temperature(hour.temperature), hour.code.label(isDay: hour.isDay)]
-        if let chance = hour.precipitationProbability { parts.append("pluie \(formatter.percent(chance))") }
-        if let rain = hour.precipitation, rain > 0 { parts.append(formatter.precipitation(rain)) }
-        if let wind = hour.windSpeed { parts.append("vent \(formatter.wind(wind))") }
-        if let humidity = hour.humidity { parts.append("humidité \(formatter.percent(humidity))") }
-        return parts.joined(separator: ", ")
     }
 }
 
-private struct DayRow: View {
+/// Détail du jour choisi, rédigé en deux colonnes.
+private struct DayNote: View {
     @Environment(\.palette) private var palette
     let day: DayForecast
     let date: Date
-    let weekLow: Double
-    let weekHigh: Double
     let formatter: AtmosFormatter
-    let isOpen: Bool
-    let toggle: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: toggle) {
-                HStack(spacing: 12) {
-                    Text(formatter.weekday(day.date, relativeTo: date))
-                        .font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
-                    HStack(spacing: 6) {
-                        Image(systemName: day.code.symbol(isDay: true)).frame(width: 26)
-                        Text(chance).font(.footnote.weight(.medium)).foregroundStyle(palette.accent)
-                            .frame(width: 42, alignment: .leading)
-                    }
-                    HStack(spacing: 8) {
-                        Text(formatter.temperature(day.minimum)).foregroundStyle(palette.soft)
-                            .frame(minWidth: 32, alignment: .trailing)
-                        TemperatureRangeBar(low: day.minimum, high: day.maximum, weekLow: weekLow, weekHigh: weekHigh)
-                            .frame(width: 62)
-                        Text(formatter.temperature(day.maximum)).fontWeight(.medium)
-                            .frame(minWidth: 32, alignment: .trailing)
-                    }
-                    .monospacedDigit()
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(minHeight: 56)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(spoken)
-            .accessibilityHint(isOpen ? "Masquer le détail" : "Afficher le détail")
-
-            if isOpen {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(day.code.label(isDay: true)).font(.body.weight(.medium))
-                    ForEach(details) { item in
-                        HStack {
-                            Text(item.title).foregroundStyle(palette.soft)
-                            Spacer()
-                            Text(item.value).monospacedDigit()
-                        }
-                        .font(.subheadline)
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .padding(.bottom, 18)
-                .transition(.opacity)
-            }
-        }
-    }
-
-    private var chance: String {
-        guard let value = day.precipitationProbability, value >= 10 else { return "" }
-        return formatter.percent(value)
-    }
 
     private struct Detail: Identifiable {
         let title: String
@@ -300,23 +154,187 @@ private struct DayRow: View {
         var id: String { title }
     }
 
+    var body: some View {
+        HStack(alignment: .top, spacing: 22) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(formatter.weekday(day.date, relativeTo: date)).font(.reading(.title3, weight: .semibold))
+                Text(day.code.label(isDay: true)).font(.reading(.callout)).italic().foregroundStyle(palette.soft)
+            }
+            .frame(width: 124, alignment: .leading)
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(details) { item in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(item.title).foregroundStyle(palette.soft)
+                        Spacer(minLength: 6)
+                        Text(item.value).multilineTextAlignment(.trailing)
+                    }
+                    .font(.reading(.subheadline))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var details: [Detail] {
         var rows: [Detail] = []
         func add(_ title: String, _ value: String) { rows.append(Detail(title: title, value: value)) }
-        if let rain = day.precipitationSum { add("Précipitations", formatter.precipitation(rain)) }
+        if let rain = day.precipitationSum {
+            let chance = day.precipitationProbability.map { ", \(formatter.percent($0))" } ?? ""
+            add("Pluie", formatter.precipitation(rain) + chance)
+        }
         if let wind = day.windSpeedMax { add("Vent max.", formatter.wind(wind)) }
-        if let gusts = day.windGustsMax { add("Rafales max.", formatter.wind(gusts)) }
-        if let humidity = day.humidityMean { add("Humidité moyenne", formatter.percent(humidity)) }
-        if let uv = day.uvIndexMax { add("Indice UV max.", AtmosFormatter.integer(uv)) }
+        if let gusts = day.windGustsMax { add("Rafales", formatter.wind(gusts)) }
+        if let humidity = day.humidityMean { add("Humidité", formatter.percent(humidity)) }
+        if let uv = day.uvIndexMax { add("Indice UV", AtmosFormatter.integer(uv)) }
         if let sunrise = day.sunrise, let sunset = day.sunset {
             add("Soleil", "\(formatter.time(sunrise)) – \(formatter.time(sunset))")
         }
         return rows
     }
+}
 
-    private var spoken: String {
-        var text = "\(formatter.weekday(day.date, relativeTo: date)), \(day.code.label(isDay: true)), de \(formatter.temperature(day.minimum)) à \(formatter.temperature(day.maximum))"
-        if let value = day.precipitationProbability { text += ", pluie \(formatter.percent(value))" }
-        return text
+/// La frise : une ligne par heure, la température serpente au centre, la mesure choisie dans la marge.
+private struct HourRiver: View {
+    @Environment(\.palette) private var palette
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 40
+    let hours: [HourForecast]
+    let measure: HourlyMeasure
+    let formatter: AtmosFormatter
+    let date: Date
+
+    private let leading: CGFloat = 116
+    private let trailing: CGFloat = 128
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            river
+            VStack(spacing: 0) {
+                ForEach(Array(hours.enumerated()), id: \.element.id) { index, hour in
+                    row(index, hour)
+                        .frame(height: rowHeight)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(HourSpeech.text(hour, formatter, isNow: index == 0))
+                }
+            }
+        }
+        .frame(height: rowHeight * CGFloat(hours.count))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var river: some View {
+        Canvas { context, size in
+            let channel = CGRect(x: leading, y: 0, width: size.width - leading - trailing - 34, height: size.height)
+            let ratios = CurveMath.normalized(hours.map { formatter.units.temperature.convert($0.temperature) })
+            let points = ratios.enumerated().map {
+                CGPoint(x: channel.minX + $0.element * channel.width, y: rowHeight * (CGFloat($0.offset) + 0.5))
+            }
+            guard points.count > 1 else { return }
+
+            // Graduation du temps, à gauche du chenal.
+            var ticks = Path()
+            let axis = leading - 14
+            ticks.move(to: CGPoint(x: axis, y: points[0].y)); ticks.addLine(to: CGPoint(x: axis, y: points[points.count - 1].y))
+            for (i, point) in points.enumerated() {
+                ticks.move(to: CGPoint(x: axis, y: point.y)); ticks.addLine(to: CGPoint(x: axis - (i % 3 == 0 ? 8 : 4), y: point.y))
+            }
+            context.stroke(ticks, with: .color(palette.rule), lineWidth: 0.75)
+
+            context.stroke(CurveMath.verticalPath(points), with: .color(palette.ink),
+                           style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            for (i, point) in points.enumerated() {
+                context.draw(Text(formatter.temperature(hours[i].temperature)).font(.system(size: 18, design: .serif)).foregroundStyle(palette.ink),
+                             at: CGPoint(x: point.x + 11, y: point.y), anchor: .leading)
+            }
+            var now = Path()
+            now.move(to: CGPoint(x: axis - 8, y: points[0].y)); now.addLine(to: points[0])
+            context.stroke(now, with: .color(palette.mark), lineWidth: 1)
+            context.fill(Path(ellipseIn: CGRect(x: points[0].x - 3.5, y: points[0].y - 3.5, width: 7, height: 7)), with: .color(palette.mark))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func row(_ index: Int, _ hour: HourForecast) -> some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                if index == 0 {
+                    Text("Maintenant").font(.reading(.footnote, weight: .semibold))
+                } else if isMidnight(hour) {
+                    Text(formatter.weekday(hour.date, relativeTo: date)).font(.reading(.callout, weight: .semibold))
+                } else {
+                    Text(formatter.hour(hour.date)).font(.system(.footnote, weight: .medium)).monospacedDigit().foregroundStyle(palette.soft)
+                }
+                // Le temps est nommé là où il change.
+                if index == 0 || hours[index - 1].code.shortLabel(isDay: true) != hour.code.shortLabel(isDay: true) {
+                    Text(hour.code.shortLabel(isDay: hour.isDay)).font(.reading(.caption)).italic()
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: leading - 50, alignment: .leading)
+            Spacer(minLength: 0)
+            margin(hour).frame(width: trailing, alignment: .trailing)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func isMidnight(_ hour: HourForecast) -> Bool { formatter.hour(hour.date).hasPrefix("0") }
+
+    @ViewBuilder private func margin(_ hour: HourForecast) -> some View {
+        switch measure {
+        case .rain:
+            if let chance = hour.precipitationProbability {
+                HStack(spacing: 8) {
+                    if let rain = hour.precipitation, rain > 0 {
+                        Text(formatter.precipitation(rain)).font(.reading(.caption)).foregroundStyle(palette.soft)
+                    }
+                    RainHatch(chance: chance).frame(width: 30, height: 20)
+                    value(formatter.percent(chance), isStrong: chance >= 40)
+                }
+            }
+        case .wind:
+            if let speed = hour.windSpeed {
+                HStack(spacing: 10) {
+                    if let direction = hour.windDirection { WindBarbView(speed: speed, direction: direction, size: 24) }
+                    value(formatter.windValue(speed), isStrong: speed >= 40)
+                }
+            }
+        case .humidity:
+            if let humidity = hour.humidity {
+                HStack(spacing: 8) {
+                    Rectangle().fill(palette.rain).frame(width: 46 * CGFloat(humidity / 100), height: 1.5)
+                        .frame(width: 46, alignment: .trailing)
+                    value(formatter.percent(humidity), isStrong: false)
+                }
+            }
+        }
+    }
+
+    private func value(_ text: String, isStrong: Bool) -> some View {
+        Text(text)
+            .font(.system(.footnote, weight: isStrong ? .semibold : .regular))
+            .monospacedDigit()
+            .foregroundStyle(isStrong ? palette.ink : palette.soft)
+            .frame(width: 42, alignment: .trailing)
+    }
+}
+
+/// Même gravure que sur les tracés : plus il y a de traits, plus la pluie est probable.
+struct RainHatch: View {
+    @Environment(\.palette) private var palette
+    let chance: Double
+
+    var body: some View {
+        Canvas { context, size in
+            guard chance >= 10 else { return }
+            let count = 1 + Int(chance / 15)
+            var path = Path()
+            for i in 0..<count {
+                let x = size.width - 2 - CGFloat(i) * 4
+                path.move(to: CGPoint(x: x + 1.5, y: 2)); path.addLine(to: CGPoint(x: x - 1.5, y: 2 + (size.height - 4) * CGFloat(chance / 100)))
+            }
+            context.stroke(path, with: .color(palette.rain), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+        }
+        .accessibilityHidden(true)
     }
 }

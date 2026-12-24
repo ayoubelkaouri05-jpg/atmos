@@ -11,6 +11,8 @@ struct CurrentWeather: Codable, Hashable, Sendable {
     let windSpeed: Double?
     let windDirection: Double?
     let windGusts: Double?
+    /// Pression réduite au niveau de la mer, en hPa.
+    var pressure: Double?
 }
 
 /// Prévision pour le créneau `[date, date + 1 h[`.
@@ -29,6 +31,7 @@ struct HourForecast: Codable, Hashable, Identifiable, Sendable {
     let windDirection: Double?
     let windGusts: Double?
     let uvIndex: Double?
+    var pressure: Double?
 
     var id: Date { date }
 }
@@ -95,6 +98,13 @@ struct WeatherSnapshot: Codable, Hashable, Sendable {
 
     func today(at date: Date) -> DayForecast? { days(from: date, count: 1).first }
 
+    /// Évolution attendue de la pression sur les trois prochaines heures.
+    func pressureTrend(at date: Date) -> PressureTrend? {
+        guard let now = conditions(at: date)?.pressure,
+              let later = conditions(at: date.addingTimeInterval(3 * 3600))?.pressure else { return nil }
+        return PressureTrend(change: later - now)
+    }
+
     /// Conditions estimées à une date donnée.
     ///
     /// Tant que la mesure « current » a moins de 45 min, elle est utilisée telle quelle. Au-delà,
@@ -123,7 +133,8 @@ struct WeatherSnapshot: Codable, Hashable, Sendable {
             isDay: hour.isDay,
             windSpeed: blend(hour.windSpeed, next?.windSpeed),
             windDirection: hour.windDirection,
-            windGusts: hour.windGusts
+            windGusts: hour.windGusts,
+            pressure: blend(hour.pressure, next?.pressure)
         )
     }
 }

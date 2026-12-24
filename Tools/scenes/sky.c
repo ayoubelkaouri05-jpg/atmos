@@ -78,7 +78,7 @@ typedef struct {
 } Scene;
 static const Scene S[] = {
  //  nom            cover dens bas  haut  ech   soleil            sunI amb   zen   hor   cir  st  haze shaft flash sx sz tint disc
- {"clear-day",      .0f,  .5f, 2.2f,3.2f, 9.f, {-.42f,.13f,.88f}, 2.4f,.50f, .075f,.60f, .62f,0,  .20f,0,   0,  3.1f,1.7f, .62f, 1},
+ {"clear-day",      .0f,  .5f, 2.2f,3.2f, 9.f, {-.10f,.10f,.98f}, .70f,.50f, .085f,.56f, .60f,0,  .20f,0,   0,  3.1f,1.7f, .80f, 0},
  {"clear-night",    .0f,  .5f, 2.2f,3.2f, 9.f, { .50f,.06f,.86f}, .30f,.05f, .030f,.270f,.26f,1,  .20f,0,   0,  6.3f,4.1f, .74f, 0},
  {"partly-day",     .50f, 2.6f,1.5f,3.2f, 4.6f,{-.55f,.34f,.76f}, 3.0f,.30f, .075f,.50f, .30f,0,  .16f,0,   0,  1.9f,8.2f, .50f, 0},
  {"partly-night",   .49f, 2.6f,1.5f,3.2f, 4.6f,{ .36f,.52f,.77f}, .95f,.05f, .020f,.150f,.10f,1,  .16f,0,   0,  7.7f,2.9f, .60f, 0},
@@ -109,10 +109,11 @@ static float skyL(v3 d, float *disc) {
 static v3 hexv(uint32_t h) { return V(((h>>16)&255)/255.f, ((h>>8)&255)/255.f, (h&255)/255.f); }
 static v3 ramp(float t, int light, float tint) {  // etalonnage : tout passe par la palette ATMOS
   static const float px[6] = {0, .16f, .36f, .58f, .80f, 1};
-  v3 dn[6] = {hexv(0x080A0D), hexv(0x15191F), hexv(0x323A45), hexv(0x626B78), hexv(0xAEB6C2), hexv(0xF4F6F8)};
-  v3 db[6] = {hexv(0x080A0D), hexv(0x131A23), hexv(0x2C3B4D), hexv(0x687E98), hexv(0xA6B7CB), hexv(0xF4F6F8)};
-  v3 ln[6] = {hexv(0x8E98A5), hexv(0xA3ACB8), hexv(0xBBC3CD), hexv(0xD3D9E0), hexv(0xE8ECF0), hexv(0xFBFCFD)};
-  v3 lb[6] = {hexv(0x7F95AF), hexv(0x97AAC1), hexv(0xB2C1D3), hexv(0xCFD9E4), hexv(0xE6ECF2), hexv(0xFBFCFD)};
+  // Encre profonde, petrole, ardoise, brume, papier mineral.
+  v3 dn[6] = {hexv(0x0B1016), hexv(0x151C23), hexv(0x2C3840), hexv(0x66747C), hexv(0xB4B9B7), hexv(0xE6E1D7)};
+  v3 db[6] = {hexv(0x090F16), hexv(0x111923), hexv(0x253746), hexv(0x607785), hexv(0xB0B8B8), hexv(0xE8E2D6)};
+  v3 ln[6] = {hexv(0x98A19F), hexv(0xABB0AC), hexv(0xBDBEB8), hexv(0xD0CCC2), hexv(0xE0DCD2), hexv(0xF3F0E9)};
+  v3 lb[6] = {hexv(0x879AA3), hexv(0x9EACB0), hexv(0xB5BCBA), hexv(0xCDCBC2), hexv(0xE0DCD2), hexv(0xF3F0E9)};
   t = clampf(t, 0, 1); int i = 0; while (i < 4 && t > px[i+1]) i++;
   float u = (t-px[i])/(px[i+1]-px[i]);
   return light ? mix3(mix3(ln[i], ln[i+1], u), mix3(lb[i], lb[i+1], u), tint)
