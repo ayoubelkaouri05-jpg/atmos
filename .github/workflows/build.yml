@@ -10,7 +10,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
+    # Deux images : on n'attend pas si l'une des deux manque de machines.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       OUT: ${{ github.workspace }}/out
@@ -19,6 +24,8 @@ jobs:
       - name: Préparer
         run: |
           mkdir -p "$OUT/widgets" "$OUT/screens"
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
           xcodebuild -version | tee "$OUT/xcode.txt"
           xcodebuild -list -project ATMOS.xcodeproj | tee -a "$OUT/xcode.txt"
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -72,16 +79,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete derniere-version --yes --cleanup-tag || true
-          gh release create derniere-version "$OUT/ATMOS.ipa" --target "$GITHUB_SHA" --title "ATMOS" \
-            --notes "Fichier à installer avec AltStore ou Sideloadly. Voir README."
+          gh release create derniere-version --target "$GITHUB_SHA" --title "ATMOS" \
+            --notes "Fichier à installer avec AltStore ou Sideloadly. Voir README." || true
+          gh release upload derniere-version "$OUT/ATMOS.ipa" --clobber
       - name: Déposer les journaux et captures
         if: always()
         run: |
           cd "$OUT"
           rm -f ATMOS.ipa
-          git init -q -b ci-output
+          git init -q -b "ci-${{ matrix.os }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "Résultats de $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-output
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "ci-${{ matrix.os }}"
