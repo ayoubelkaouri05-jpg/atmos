@@ -68,19 +68,15 @@ private struct BulletinPage: View {
                             .frame(minHeight: proxy.size.height)
                         InstrumentSheet(snapshot: snapshot, now: now, date: date, formatter: f)
                     }
-                    .background {
-                        GeometryReader { inner in
-                            Color.clear.preference(key: ScrollKey.self, value: -inner.frame(in: .named("bulletin")).minY)
-                        }
-                    }
+                    .background(LegacyScrollProbe())
                 }
+                .modifier(ScrollReporter { scroll = max($0, 0) })
                 .defaultScrollAnchor(LaunchOptions.scrollAnchor)
                 .coordinateSpace(name: "bulletin")
                 .scrollIndicators(.hidden)
                 .refreshable { await model.refresh(force: true) }
             }
             .statusBarCover(opacity: min(max(Double(scroll) / 140, 0), 1))
-            .onPreferenceChange(ScrollKey.self) { scroll = max($0, 0) }
         }
     }
 
@@ -189,9 +185,37 @@ private struct BulletinPage: View {
     }
 }
 
+/// Défilement de la page : mesure native à partir d'iOS 18, sonde géométrique sur iOS 17.
+private struct ScrollReporter: ViewModifier {
+    let report: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+                report(offset)
+            }
+        } else {
+            content.onPreferenceChange(ScrollKey.self) { report($0) }
+        }
+    }
+}
+
+private struct LegacyScrollProbe: View {
+    var body: some View {
+        if #available(iOS 18, *) {
+            Color.clear
+        } else {
+            GeometryReader { proxy in
+                Color.clear.preference(key: ScrollKey.self, value: -proxy.frame(in: .named("bulletin")).minY)
+            }
+        }
+    }
+}
+
 private struct ScrollKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    // `max` : une vue voisine sans valeur ne doit pas remettre la mesure à zéro.
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 enum HourSpeech {
