@@ -51,8 +51,12 @@ final class AppModel {
         settings = cache.settings()
         locationStatus = location.status
         #if DEBUG
+        // Réglages de lancement des captures automatiques.
         if let name = UserDefaults.standard.string(forKey: "atmosTab"), let tab = AppTab(rawValue: name) {
             self.tab = tab
+        }
+        if let name = UserDefaults.standard.string(forKey: "atmosTheme"), let theme = ThemePreference(rawValue: name) {
+            settings.theme = theme
         }
         #endif
     }

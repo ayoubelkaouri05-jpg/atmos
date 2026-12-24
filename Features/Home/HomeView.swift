@@ -54,7 +54,7 @@ private struct HomeContent: View {
                         .padding(.bottom, 28)
                     HourStrip(hours: snapshot.hours(from: date, count: 24), formatter: f)
                 }
-                .frame(minHeight: proxy.size.height * 0.94)
+                .frame(minHeight: proxy.size.height)
 
                 VStack(alignment: .leading, spacing: 0) {
                     shortcuts(f)
@@ -141,7 +141,7 @@ private struct HomeContent: View {
                 }
                 Hairline()
             }
-            ShortcutRow(symbol: "map", title: "Radar des précipitations", detail: "2 dernières heures") {
+            ShortcutRow(symbol: "map", title: "Radar de pluie", detail: "Images réelles") {
                 model.tab = .radar
             }
         }

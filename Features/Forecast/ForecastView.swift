@@ -112,7 +112,7 @@ private struct HourlyChart: View {
     let formatter: AtmosFormatter
     let date: Date
 
-    private let plotHeight: CGFloat = 116
+    private let plotHeight: CGFloat = 104
 
     var body: some View {
         // Une série continue est nécessaire : on s'arrête à la première valeur manquante.
@@ -140,7 +140,7 @@ private struct HourlyChart: View {
 
     private func plot(series: [HourForecast], values: [Double]) -> some View {
         let width = step * CGFloat(series.count)
-        let area = CGRect(x: step / 2, y: 34, width: width - step, height: plotHeight - 48)
+        let area = CGRect(x: step / 2, y: 30, width: width - step, height: plotHeight - 42)
         let points = metric == .rain ? barTops(values, area: area) : CurveMath.points(values, in: area)
         return ZStack(alignment: .topLeading) {
             if metric == .rain {

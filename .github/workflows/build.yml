@@ -10,12 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    # Deux images : on n'attend pas si l'une des deux manque de machines.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 45
     env:
       OUT: ${{ github.workspace }}/out
@@ -54,14 +49,21 @@ jobs:
           xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/ATMOS.app
           xcrun simctl privacy "$UDID" grant location app.atmos.weather
           xcrun simctl location "$UDID" set 48.86,2.35
+          shot() { # nom, puis arguments de lancement
+            name=$1; shift
+            xcrun simctl launch --terminate-running-process "$UDID" app.atmos.weather "$@"
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "$OUT/screens/$name.png"
+          }
           for theme in dark light; do
-            xcrun simctl ui "$UDID" appearance $theme
-            for tab in home forecast radar settings; do
-              xcrun simctl launch --terminate-running-process "$UDID" app.atmos.weather -atmosTab $tab
-              sleep 12
-              xcrun simctl io "$UDID" screenshot "$OUT/screens/$tab-$theme.png"
-            done
+            for tab in home forecast radar; do shot "$tab-$theme" -atmosTab $tab -atmosTheme $theme; done
+            shot "widgets-$theme" -atmosTab settings -atmosWidgets YES -atmosTheme $theme
           done
+          xcrun simctl uninstall "$UDID" app.atmos.weather
+          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/ATMOS.app
+          xcrun simctl privacy "$UDID" reset location app.atmos.weather
+          shot premier-lancement -atmosTheme dark
+
       - name: Construire l'IPA
         run: |
           set -o pipefail
@@ -87,8 +89,8 @@ jobs:
         run: |
           cd "$OUT"
           rm -f ATMOS.ipa
-          git init -q -b "ci-${{ matrix.os }}"
+          git init -q -b "ci-macos-15"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "Résultats de $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "ci-${{ matrix.os }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "ci-macos-15"

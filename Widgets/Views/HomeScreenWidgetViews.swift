@@ -117,34 +117,34 @@ private struct MediumWeather: View {
 
     var body: some View {
         let hours = Array(snapshot.hours(from: entry.date, count: 6).dropFirst())
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 0) {
-                PlaceHeader(entry: entry, snapshot: snapshot)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                PlaceHeader(entry: entry, snapshot: snapshot).layoutPriority(1)
                 Spacer(minLength: 0)
-                Text(line.temperature)
-                    .figure(60, limit: 64)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.leading, -3)
-                    .widgetAccentable()
-                Text(line.now.code.shortLabel(isDay: line.now.isDay))
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if let apparent = line.apparent {
-                    Text(apparent).font(.caption).foregroundStyle(palette.soft).lineLimit(1).padding(.top, 1)
-                }
-            }
-            .frame(width: 104, alignment: .leading)
-
-            VStack(alignment: .trailing, spacing: 0) {
                 Text(line.rainLine)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(palette.accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                Spacer(minLength: 0)
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(line.temperature)
+                        .figure(60, limit: 64)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.leading, -3)
+                        .widgetAccentable()
+                    Text(line.now.code.shortLabel(isDay: line.now.isDay))
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    if let apparent = line.apparent {
+                        Text(apparent).font(.caption).foregroundStyle(palette.soft).lineLimit(1).padding(.top, 1)
+                    }
+                }
+                .frame(width: 104, alignment: .leading)
                 HStack(alignment: .bottom, spacing: 0) {
                     ForEach(hours) { hour in
                         HourColumn(entry: entry, hour: hour)
@@ -180,7 +180,8 @@ private struct HourColumn: View {
                 .foregroundStyle((hour.precipitationProbability ?? 0) >= 40 ? palette.accent : palette.soft)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 2.5)
         .frame(maxWidth: .infinity)
     }
 }

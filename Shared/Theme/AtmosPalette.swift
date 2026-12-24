@@ -104,9 +104,9 @@ struct LegibilityVeil: View {
 
     private var stops: [(CGFloat, Double)] {
         switch (surface, palette.isDark) {
-        case (.screen, true): return [(0, 0.24), (0.3, 0.34), (0.5, 0.56), (1, 0.70)]
+        case (.screen, true): return [(0, 0.10), (0.25, 0.14), (0.5, 0.46), (1, 0.66)]
         case (.screen, false): return [(0, 0.25), (0.3, 0.30), (0.5, 0.45), (1, 0.60)]
-        case (.widget, true): return [(0, 0.30), (0.45, 0.38), (1, 0.56)]
+        case (.widget, true): return [(0, 0.16), (0.4, 0.20), (1, 0.46)]
         case (.widget, false): return [(0, 0.35), (1, 0.50)]
         }
     }

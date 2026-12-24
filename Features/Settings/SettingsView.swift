@@ -9,6 +9,9 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Binding var isPickingPlace: Bool
+    #if DEBUG
+    @State private var opensWidgets = UserDefaults.standard.bool(forKey: "atmosWidgets")
+    #endif
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
 
     var body: some View {
@@ -92,6 +95,9 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(palette.background)
             .navigationTitle("Réglages")
+            #if DEBUG
+            .navigationDestination(isPresented: $opensWidgets) { WidgetSettingsView() }
+            #endif
         }
         .task(id: scenePhase) { notificationStatus = await model.notifications.status() }
     }
