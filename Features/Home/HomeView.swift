@@ -59,8 +59,8 @@ private struct BulletinPage: View {
                                                  .init(color: .clear, location: 0.80)], startPoint: .top, endPoint: .bottom))
                     .ignoresSafeArea()
                     // La carte reste solidaire du lieu et s'efface quand on descend vers les instruments.
-                    .offset(y: -scroll * 0.55)
-                    .opacity(1 - min(max(scroll / 320, 0), 1))
+                    .offset(y: scroll * -0.55)
+                    .opacity(chartOpacity)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -80,6 +80,11 @@ private struct BulletinPage: View {
             }
             .onPreferenceChange(ScrollKey.self) { scroll = max($0, 0) }
         }
+    }
+
+    private var chartOpacity: Double {
+        let faded = Double(scroll) / 320
+        return faded >= 1 ? 0 : 1 - faded
     }
 
     // MARK: Première page
